@@ -58,45 +58,51 @@ def sugar():
     for i in [0, 1, 2, 3, 5, 6, 7]:
         p.step(i, int(i == 3))
     # Sixteenth-note positions within a bar, melody and lower celesta voice.
+    # Read both staves in the one-sharp key. Naturals cancel an
+    # accidental within a bar, and the key signature resumes at the barline.
     a = [
         [(2, 91, 83), (3, 88, 76), (4, 91, 83), (6, 90, 81)],
         [(0, 87, 78), (2, 88, 79), (4, 86, 80), (5, 86, 80), (6, 86, 80)],
-        [(0, 85, 78), (1, 85, 78), (2, 85, 78), (4, 84, 76), (5, 84, 76), (6, 84, 76)],
-        [(0, 83, 71), (1, 88, 79), (2, 84, 76), (3, 88, 76), (4, 83, 71)],
+        [(0, 85, 79), (1, 85, 79), (2, 85, 79), (4, 84, 78), (5, 84, 78), (6, 84, 78)],
+        [(0, 83, 71), (1, 88, 79), (2, 84, 76), (3, 88, 78), (4, 83, 71)],
     ]
     b = [
-        [(2, 79, 72), (3, 76, 64), (4, 79, 72), (6, 78, 71)],
-        [(0, 84, 70), (2, 81, 71), (4, 91, 83), (5, 91, 83), (6, 91, 83)],
-        [(0, 88, 79), (1, 88, 79), (2, 88, 79), (4, 89, 80), (5, 89, 80), (6, 89, 80)],
-        [(0, 86, 78), (1, 88, 79), (2, 84, 76), (3, 88, 79), (4, 86, 78)],
+        [(2, 79, 72), (3, 76, 64), (4, 79, 72), (6, 78, 72)],
+        [(0, 84, 75), (2, 83, 76), (4, 91, 85), (5, 91, 85), (6, 91, 85)],
+        [(0, 90, 83), (1, 90, 83), (2, 90, 83), (4, 88, 82), (5, 88, 82), (6, 88, 82)],
+        [(0, 87, 83), (1, 90, 78), (2, 88, 82), (3, 90, 78), (4, 87, 83)],
     ]
     c = [
-        [(2, 88, 80), (3, 85, 76), (4, 88, 80), (6, 87, 81)],
-        [(2, 86, 78), (3, 83, 74), (4, 86, 78), (6, 85, 79)],
-        [(2, 84, 76), (3, 81, 71), (4, 84, 76), (6, 83, 77)],
+        [(2, 88, 82), (3, 85, 78), (4, 88, 82), (6, 87, 83)],
+        [(2, 86, 80), (3, 83, 76), (4, 86, 80), (6, 85, 81)],
+        [(2, 84, 78), (3, 81, 74), (4, 84, 78), (6, 83, 79)],
         [(2, 83, 71), (2.5, 87, 75), (3, 90, 78), (3.5, 95, 83), (4, 88, 83)],
     ]
-    bass = [52, 52, 52, 52, 41, 40, 47, 52, 52, 52, 52, 52, 53, 52, 50, 47]
+    # The walking bass changes on the second beat of the middle bars.
+    opening = [(52, 52), (52, 52), (52, 52), (52, 52)]
+    bass = (
+        opening
+        + [(46, 45), (43, 42), (54, 42), (47, 47)]
+        + opening
+        + [(54, 59), (52, 57), (50, 55), (55, 52)]
+    )
+    offbeats = [(64, 66), (67, 68), (69, 72), (67, None)]
     for i, measure in enumerate(a + b + a + c):
         t = 8 + 2 * i
-        for j in [0, 1]:
-            p.note(t + j, bass[i], 0.32, "pluck", 0.86)
-            if i < 15:
-                p.note(
-                    t + j + 0.5,
-                    bass[i] + [12, 14, 15, 11, 7, 10, 7, 12, 12, 14, 15, 11, 14, 12, 12][i],
-                    0.26,
-                    "pluck",
-                    0.5,
-                )
+        for j, key in enumerate(bass[i]):
+            p.note(t + j, key, 0.32, "pluck", 0.86)
+            if i < 4 or 8 <= i < 12:
+                reply = offbeats[i % 4][j]
+                if reply:
+                    p.note(t + j + 0.5, reply, 0.26, "pluck", 0.52)
         for pos, hi, lo in measure:
             t0 = t + pos / 4
             accent = 1 if pos == measure[0][0] or pos == 4 else 0.76
             p.note(t0, hi - 12, 0.35, "bell", accent)
-            p.note(t0, lo - 12, 0.3, "bell", accent * 0.54)
+            p.note(t0, lo - 12, 0.3, "bell", accent * 0.44)
             p.note(t0, hi, 0.27, "chime", accent * 0.19)
         if i == 15:
-            for key in [40, 52, 59, 64, 67]:
+            for key in [40, 59, 64, 67]:
                 p.note(t + 1, key, 0.75, "pluck", 0.72)
     for t in [
         8.5,
@@ -135,6 +141,8 @@ def sugar():
 def march():
     # IIa, pp. 24–27. Wind calls alternating with the violin answers.
     p = Part("march", "March", 0.43, "1123 4 4432 1 2314 321 34 3321 2 1123 4 3412 3432 1")
+    # Written F and B flat in the A clarinets sound D and G.
+    # The horns' repeated written F sharp sounds B throughout the calls.
     calls = [
         (0, 74, 0.48),
         (1, 74, 0.24),
@@ -142,9 +150,9 @@ def march():
         (5 / 3, 74, 0.24),
         (2, 76, 0.48),
         (3, 76, 0.48),
-        (4, 78, 0.6),
-        (5, 74, 0.52),
-        (6, 76, 1.75),
+        (4, 78, 0.49),
+        (5, 74, 0.49),
+        (6, 76, 1.76),
     ]
     for t in (0, 8, 32, 40):
         for pos, key, dur in calls:
@@ -152,28 +160,31 @@ def march():
             if pos == 4 and t % 16:
                 key = 79
             p.note(t + pos, key, dur, "pipe", v)
-            p.note(t + pos, 69 if pos == 4 and not t % 16 else 67, dur, "horn", 0.51)
-            p.note(t + pos, key + 12, dur, "chime", 0.32 * v)
-            p.note(t + pos, 47 if pos < 4 else (45 if pos == 4 else 48), dur, "pluck", 0.94)
-        p.note(t + 4, 55, 0.48, "horn", 0.64)
+            p.note(t + pos, 66 if pos == 4 else 67, dur, "horn", 0.47)
+            p.note(t + pos, key + 12, dur, "chime", 0.27 * v)
+            p.note(t + pos, 59, dur, "pluck", 0.76)
+            if pos >= 2:
+                p.note(t + pos, 62 if pos == 4 else 64, dur, "horn", 0.29)
         if t in (8, 40):
-            p.note(t + 7.75, 67, 0.22, "string", 0.44)
+            p.note(t + 7.75, 64, 0.22, "string", 0.58)
+    # Violin I and II play in unison. The second answer begins on C,
+    # then climbs to D, E and G instead of repeating the descending answer.
     answers = [
         [72, 74, 72, 71, 69, 67, 66, 62],
         [71, 72, 71, 69, 67, 66, 64, 67],
         [66, 64, 63, 69, 67, 66, 64, 71],
         [72, 71, 69, 67, 74],
-        [71, 72, 71, 69, 67, 66, 64, 67],
         [72, 74, 72, 71, 69, 67, 66, 69],
-        [74, 72, 71, 74, 76, 74, 72, 75],
-        [78, 76, 74, 75, 71],
+        [74, 76, 74, 72, 71, 69, 67, 71],
+        [76, 74, 72, 76, 78, 76, 74, 78],
+        [79, 78, 76, 78, 75],
     ]
     bass = [
         [45, 44, 45, 47, 48, 49, 50, 42],
         [43, 42, 43, 45, 46, 47, 48, 40],
         [45, 46, 47, 48, 49, 51, 52, 55],
         [57, 59, 60, 61, 62],
-        [43, 42, 43, 45, 46, 47, 48, 40],
+        [45, 44, 45, 47, 48, 49, 50, 48],
         [47, 46, 47, 48, 50, 51, 52, 50],
         [48, 47, 43, 48, 50, 48, 47, 50],
         [52, 55, 57, 58, 59],
@@ -182,16 +193,29 @@ def march():
         t = 16 + i * 4 + (16 if i >= 4 else 0)
         times = [0, 0.75, 1, 1.75, 2, 2.75, 3, 3.75]
         if i in (3, 7):
-            times = [0, 0.75, 1, 1.75, 2]
+            times = times[:5]
         for pos, key in zip(times, keys, strict=True):
-            p.note(t + pos, key, 0.44 if pos % 1 == 0 else 0.21, "string", 0.89)
-            p.note(t + pos, key + 12, 0.28, "bell", 0.46)
+            p.note(t + pos, key, 0.43 if pos % 1 == 0 else 0.21, "string", 1.05)
+            p.note(t + pos, key + 12, 0.24, "chime", 0.27)
         for j, key in enumerate(bass[i]):
-            p.note(t + j / 2, key, 0.38, "pluck", 0.93)
-        if i == 7:
-            for key in [52, 59, 67, 76]:
-                p.note(62, key, 1.5, "horn", 0.48)
-                p.note(62, key, 1.5, "bell", 0.6)
+            p.note(t + j / 2, key, 0.32, "pluck", 0.74)
+    # The short woodwind flourishes answer on beat four. The excerpt
+    # closes on the printed B major dominant, with D sharp in the strings.
+    for beat, run, chord in [
+        (31, [81, 83, 84, 85, 86], [62, 69, 74]),
+        (63, [78, 79, 81, 82, 83], [59, 66, 71, 75]),
+    ]:
+        for i, key in enumerate(run):
+            p.note(
+                beat - (4 - i) * 0.067,
+                key,
+                0.06 if i < 4 else 0.46,
+                "pipe",
+                0.49 if i < 4 else 0.78,
+            )
+        for key in chord:
+            p.note(beat, key, 0.46, "horn", 0.56)
+            p.note(beat, key, 0.46, "pluck", 0.6)
     for t in (0, 32):
         for j in [0, 1, 2, 4, 6, 8, 9, 10, 12, 14]:
             p.step(t + j, 1.25 if j in [6, 14] else 0)
@@ -210,34 +234,35 @@ def flowers():
         p.note(t, root, 0.72, "pluck", 1)
         p.note(t, root - 12, 1.65, "horn", 0.44)
         upper = [
-            (54, 57, 62),
-            (52, 57, 61),
+            (54, 57),
+            (52, 57),
             (52, 55, 58),
-            (55, 59, 62),
-            (55, 59, 62),
-            (55, 62, 67),
-            (55, 62, 67),
-            (56, 61, 64),
-            (57, 61, 64),
+            (52, 55, 59),
+            (52, 55, 59),
+            (55, 64),
+            (55, 64, 67),
+            (56, 62, 68),
+            (55, 69),
         ]
-        chord = upper[i - 11] if i >= 11 else ((57, 60, 66) if i in [5, 9] else (57, 62, 66))
+        chord = upper[i - 11] if i >= 11 else ((52, 55, 58) if i in [5, 9] else (54, 57, 62))
         for j in (1, 2):
             for key in chord:
                 p.note(t + j, key, 0.49, "pluck", 0.51)
+    # Horns in F. Written G sharp in the second part sounds C sharp.
     horns = [
         (0, 57, 50, 0.8),
-        (1, 62, 52, 0.8),
+        (1, 62, 54, 0.8),
         (2, 66, 57, 0.85),
-        (3, 67, 59, 2),
-        (5, 67, 59, 0.6),
-        (5.75, 66, 57, 0.23),
-        (6, 66, 57, 5.8),
+        (3, 67, 61, 2),
+        (5, 67, 61, 0.6),
+        (5.75, 66, 62, 0.23),
+        (6, 66, 62, 5.8),
         (12, 57, 50, 0.8),
-        (13, 62, 52, 0.8),
+        (13, 62, 54, 0.8),
         (14, 66, 57, 0.86),
-        (15, 67, 59, 0.95),
+        (15, 67, 61, 0.95),
         (16, 66, 58, 1.4),
-        (17.5, 64, 57, 0.46),
+        (17.5, 64, 58, 0.46),
         (18, 69, 57, 1.85),
         (20, 62, 57, 0.86),
     ]
@@ -245,13 +270,14 @@ def flowers():
         p.note(12 + pos, key, dur, "horn", 0.97)
         p.note(12 + pos, lo, dur, "string", 0.43)
         p.note(12 + pos, key + 12, dur, "bell", 0.66)
+    # Clarinet in A. The pickup is written C D E F in treble clef.
     winds = [
-        (1, [59, 61, 62, 64]),
-        (0, [63, 66, 64, 66, 64]),
+        (1, [57, 59, 61, 62]),
+        (0, [63, 66, 63, 66, 64]),
         (1, [60, 62, 63, 64]),
-        (0, [66, 67, 66, 67, 66]),
+        (0, [66, 69, 66, 69, 67]),
         (1, [64, 66, 67, 69]),
-        (0, [68, 69, 68, 66, 68, 69]),
+        (0, [70, 73, 71, 70, 71, 73]),
         (0, [74, 73, 71, 74, 71, 67]),
         (0, [66, None, None, None, 64]),
         (0, [64, 63, 62, 61, 59, 58]),
@@ -322,7 +348,7 @@ def voice(key, beats, kind):
             if pluck
             else [(1, 1), (2.006, 0.22), (3.992, 0.095), (5.42, 0.085), (8.92, 0.038)]
         )
-        decay = 0.14 if pluck else 0.49 if kind == "bell" else 0.34
+        decay = 0.14 if pluck else 0.32 if kind == "bell" else 0.14
         signal = sum(
             vol * np.sin(phase * ratio) * np.exp(-t * ratio**0.62 / decay)
             for ratio, vol in partials
@@ -339,7 +365,7 @@ def voice(key, beats, kind):
     }[kind]
     signal = sum(v * np.sin(phase * i) for i, v in enumerate(coeff, 1))
     if kind == "string":
-        signal = 0.69 * signal + 0.31 * np.sin(phase * 1.004) + 0.19 * np.sin(phase * 0.997)
+        signal = 0.69 * signal + 0.31 * np.sin(phase * 1.0015) + 0.19 * np.sin(phase * 0.9986)
     return signal * env * 0.64
 
 

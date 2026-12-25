@@ -1,11 +1,11 @@
-import { songs } from "./chart.js?v=noel";
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=noel";
+import { songs } from "./chart.js?v=encore";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=encore";
 import {
   openLetter,
   unfoldCard,
   showMapLabels,
   enterBuilding,
-} from "./transitions.js?v=noel";
+} from "./transitions.js?v=encore";
 import {
   outfits,
   clothes,
@@ -14,14 +14,13 @@ import {
 } from "./wardrobe.js?v=shoulders";
 import {
   KEY,
-  buildings,
   closet,
   newRecipient,
   normalizeLook,
   cleanName,
   finishRound,
   finishedVillage,
-} from "./rules.js?v=noel";
+} from "./rules.js?v=encore";
 import {
   town,
   scenery,
@@ -29,8 +28,8 @@ import {
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=noel";
-import { playRound } from "./games.js?v=noel";
+} from "./art.js?v=encore";
+import { playRound } from "./games.js?v=encore";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -194,12 +193,9 @@ function envelope() {
   });
 }
 function map() {
-  const remaining = buildings.filter((b) => b.counts && !person.rounds[b.id]);
-  const hint = !person.dressed
-    ? "Pick an outfit at the Wardrobe."
-    : remaining.length === 1
-      ? `Light up the ${remaining[0].name} next!`
-      : "Play each game to light up the village.";
+  const hint = person.dressed
+    ? "Play either game to open your holiday wish."
+    : "Pick an outfit at the Wardrobe.";
   page(
     `<section class="village-page">
       <div class="map-picture">${town(person.rounds, { playable: true, dressed: person.dressed })}</div>
@@ -475,34 +471,39 @@ function game(id, song) {
     person.look,
     saved.muted,
     (score) => {
-      const wasComplete = finishedVillage(person);
+      const firstVisit = !person.rounds[id]?.plays;
       finishRound(person, id, score, song?.id);
       save();
-      result(id, score, !wasComplete && finishedVillage(person), song);
+      result(id, score, firstVisit, song);
     },
     map,
     song,
   );
 }
-function result(id, score, unlocked, song) {
+function wishText() {
+  return `<p>Come in out of the snow! We saved you the mug of cocoa with the most marshmallows.</p>
+    <p class="signature">Merry Christmas!</p>`;
+}
+function result(id, score, firstVisit, song) {
   page(
     `<section class="module result room-${id}">
       ${scenery(id + "-room")}
       <h1>${id === "ballet" ? "Take a bow!" : "Time’s up!"}</h1>
       <div class="result-doll"><canvas width="216" height="250" class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div>
       <div class="result-note stationery">
+        ${firstVisit ? `<div class="round-wish ${nameSize()}"><h2>For ${name()},</h2>${wishText()}</div>` : ""}
         <div class="result-stats">
           <div><strong>${score}</strong><span>Score</span></div>
           <div><strong>${song ? person.rounds[id].songs[song.id] : person.rounds[id].best}</strong><span>Personal best</span></div>
         </div>
-        <button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button>
+        <button class="primary" id="next">Continue playing</button>
         <button class="text-button" id="again">Play again</button>
       </div>
     </section>`,
     "result",
   );
   art(".doll", (c) => avatar(c, person.look, id === "ballet" ? "bow" : "kick"));
-  bind("#next", unlocked ? finale : map);
+  bind("#next", map);
   bind("#again", () => gameIntro(id, song));
 }
 function finale() {
@@ -511,9 +512,8 @@ function finale() {
       <div class="letter-paper stationery ${nameSize()}">
         <div class="mini-landscape">${town(person.rounds)}</div>
         <h1>For ${name()},</h1>
-        <p>You lit up the whole village! Come in out of the snow. We saved you the mug of cocoa with the most marshmallows.</p>
-        <p class="signature">Merry Christmas!</p>
-        <button id="home" class="primary">Back to village</button>
+        ${wishText()}
+        <button id="home" class="primary">Continue playing</button>
       </div>
     </article>`,
     "finale",

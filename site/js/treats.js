@@ -1,5 +1,5 @@
 import { sweet } from "./sweets.js?v=noel";
-import { slicePath, followsLine } from "./rules.js?v=noel";
+import { slicePath, followsLine } from "./rules.js?v=encore";
 
 const kinds = ["cookie", "cane", "gingerbread", "mint"];
 const pi = Math.PI;
@@ -160,6 +160,8 @@ export function treats({
       50 + 25 * chain + (bonus ? 25 : 0),
       bonus ? "Perfect slice!" : chain ? "Combo ×" + (chain + 1) : "Slice!",
       now,
+      true,
+      chain,
     );
   }
   function launch(index) {

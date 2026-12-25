@@ -144,10 +144,10 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=noel"),
+        await import("./js/art.js?v=encore"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
-      { defaultLook } = await import("./js/rules.js?v=noel");
+      { defaultLook } = await import("./js/rules.js?v=encore");
     const issues = [];
     for (const [name, id] of [
       ["ballet", 0],
@@ -206,10 +206,10 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=noel"),
-      { sampleMotion, skeleton } = await import("./js/rig.js?v=shoulders"),
+        await import("./js/art.js?v=encore"),
+      { sampleMotion, skeleton } = await import("./js/rig.js?v=encore"),
       { clothes } = await import("./js/wardrobe.js?v=shoulders"),
-      { defaultLook } = await import("./js/rules.js?v=noel");
+      { defaultLook } = await import("./js/rules.js?v=encore");
     const canvas = document.createElement("canvas");
     canvas.style.width = "200px";
     document.body.append(canvas);
@@ -294,9 +294,9 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=noel"),
-      { skeleton, sampleMotion } = await import("./js/rig.js?v=shoulders"),
-      { defaultLook } = await import("./js/rules.js?v=noel");
+        await import("./js/art.js?v=encore"),
+      { skeleton, sampleMotion } = await import("./js/rig.js?v=encore"),
+      { defaultLook } = await import("./js/rules.js?v=encore");
     const pieces = [
       ["zipper-warmers"],
       ["zipper-warmers", "stud-cuff"],
@@ -360,4 +360,82 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
     return failures;
   });
   expect(faults).toEqual([]);
+});
+
+test("combo gestures keep the costume, moving limbs and footwear inside the frame", async ({
+  page,
+}) => {
+  await page.goto("./");
+  const issues = await page.evaluate(async () => {
+    const { prepareAvatar, frameInset, frameWidth } =
+      await import("./js/art.js?v=encore");
+    const { motionPlayer, skeleton } = await import("./js/rig.js?v=encore");
+    const canvas = document.createElement("canvas");
+    canvas.style.width = 288 / Math.min(2, devicePixelRatio) + "px";
+    document.body.append(canvas);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const issues = [];
+    for (const [name, top, bottom, feet, outer] of [
+      ["ballet", 13, 12, 0, "ribbon-bolero"],
+      ["ballet", 8, 3, 3, "bat-cardigan"],
+      ["dojang", 7, 6, 1, "patch-vest"],
+      ["dojang", 2, 2, 6, null],
+    ]) {
+      const avatar = await prepareAvatar(canvas, {
+        top,
+        bottom,
+        feet,
+        hair: 1,
+        skin: 4,
+        accessories: ["tiara", "star-pendant", "stud-cuff", outer].filter(
+          Boolean,
+        ),
+      });
+      const scale = canvas.width / frameWidth;
+      const anim = motionPlayer(name);
+      const step = name === "ballet" ? 0.51 : 0.8;
+      for (let i = 0; i < 4; i++) {
+        const start = i * step;
+        anim.trigger(start, 0, i + 1);
+        for (let j = 1; j <= 14; j++) {
+          const motion = anim.value(start + (j * step) / 14);
+          avatar.draw(motion);
+          const rig = skeleton(motion);
+          const joints = rig.arms.flatMap(({ bones }) =>
+            bones
+              .slice(0, 2)
+              .map(([x, y]) => [
+                80 +
+                  (x - 80) * Math.cos(rig.chest) -
+                  (y - 110) * Math.sin(rig.chest),
+                110 +
+                  (x - 80) * Math.sin(rig.chest) +
+                  (y - 110) * Math.cos(rig.chest),
+              ]),
+          );
+          joints.push(rig.legs[1][1]);
+          const alpha = (x, y) =>
+            ctx.getImageData(
+              Math.floor((x + frameInset) * scale),
+              Math.floor(y * scale),
+              1,
+              1,
+            ).data[3];
+          if (joints.some(([x, y]) => alpha(x, y) < 215))
+            issues.push([name, top, i, j, "joint"]);
+          const edge = ctx.getImageData(
+            canvas.width - 2,
+            0,
+            2,
+            canvas.height,
+          ).data;
+          if (edge.some((v, k) => k % 4 === 3 && v > 30))
+            issues.push([name, top, i, j, "shoe"]);
+        }
+      }
+    }
+    canvas.remove();
+    return issues;
+  });
+  expect(issues).toEqual([]);
 });

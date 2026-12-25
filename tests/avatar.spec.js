@@ -7,6 +7,40 @@ import {
   normalizeLook,
 } from "../site/js/rules.js";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.compareAvatars = (shown, other) => {
+      if (shown.width !== other.width || shown.height !== other.height)
+        throw new Error("Avatar dimensions differ");
+      const pixels = (canvas) =>
+        canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height)
+          .data;
+      const actual = pixels(shown);
+      const reference = pixels(other);
+      let peak = 0,
+        total = 0,
+        excess = 0,
+        painted = 0;
+      // A one-level rounding difference across a textured panel can
+      // accumulate over many pixels. Bound the mean on painted pixels
+      // only, and retain a separate strict budget for larger errors.
+      for (let i = 0; i < actual.length; i++) {
+        if (i % 4 === 3 && (actual[i] || reference[i])) painted++;
+        const delta = Math.abs(actual[i] - reference[i]);
+        peak = Math.max(peak, delta);
+        total += delta;
+        excess += Math.max(0, delta - 2);
+      }
+      return { peak, mean: total / (4 * painted), excess };
+    };
+  });
+});
+function expectSameAvatar(dressed, detail) {
+  expect(dressed.peak, detail).toBeLessThanOrEqual(16);
+  expect(dressed.mean, detail).toBeLessThan(0.05);
+  expect(dressed.excess, detail).toBeLessThanOrEqual(255);
+}
+
 test("a returning recipient can edit four independent appearance settings", async ({
   page,
 }) => {
@@ -83,19 +117,19 @@ test("a returning recipient can edit four independent appearance settings", asyn
     const matches = await doll.evaluate(
       async (shown, { look, pose }) => {
         const { avatar } = await import(
-          new URL("js/art.js?v=noel", document.baseURI)
+          new URL("js/art.js?v=encore", document.baseURI)
         );
         const expected = document.createElement("canvas");
         expected.style.cssText = `position:fixed;left:-10000px;width:${shown.clientWidth}px`;
         document.body.append(expected);
         await avatar(expected, look, pose);
-        const same = shown.toDataURL() === expected.toDataURL();
+        const same = window.compareAvatars(shown, expected);
         expected.remove();
         return same;
       },
       { look: updated.look, pose },
     );
-    expect(matches).toBe(true);
+    expectSameAvatar(matches, door + " " + JSON.stringify(matches));
     await page.locator("#back").click();
   }
 
@@ -115,7 +149,7 @@ test("hair registers to one face, and clothing covers the same joints in every p
   await page.goto("./");
   const issues = await page.evaluate(async (start) => {
     const { avatar, frameWidth, frameInset } = await import(
-      new URL("js/art.js?v=noel", document.baseURI)
+      new URL("js/art.js?v=encore", document.baseURI)
     );
     const c = document.createElement("canvas");
     c.style.width = "160px";
@@ -453,8 +487,8 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     await page.getByRole("slider").fill("420");
     const comparison = await page.locator(".rehearsal .doll").evaluate(
       async (shown, { look, id }) => {
-        const { prepareAvatar } = await import("./js/art.js?v=noel"),
-          { sampleMotion } = await import("./js/rig.js?v=shoulders");
+        const { prepareAvatar } = await import("./js/art.js?v=encore"),
+          { sampleMotion } = await import("./js/rig.js?v=encore");
         const other = document.createElement("canvas");
         other.style.cssText = `position:absolute;left:-2000px;width:${shown.clientWidth}px`;
         document.body.append(other);
@@ -463,29 +497,7 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
         // WebKit can round a first paint differently from a repaint.
         expected.draw(sampleMotion(id, 0));
         expected.draw(sampleMotion(id, 0.42));
-        const pixels = (canvas) =>
-          canvas
-            .getContext("2d")
-            .getImageData(0, 0, canvas.width, canvas.height).data;
-        const actual = pixels(shown);
-        function difference() {
-          const reference = pixels(other);
-          let peak = 0,
-            total = 0,
-            excess = 0,
-            painted = 0;
-          // A one-level rounding difference across a textured panel can
-          // accumulate over many pixels. Bound the mean on painted pixels
-          // only, and retain a separate strict budget for larger errors.
-          for (let i = 0; i < actual.length; i++) {
-            if (i % 4 === 3 && (actual[i] || reference[i])) painted++;
-            const delta = Math.abs(actual[i] - reference[i]);
-            peak = Math.max(peak, delta);
-            total += delta;
-            excess += Math.max(0, delta - 2);
-          }
-          return { peak, mean: total / (4 * painted), excess };
-        }
+        const difference = () => window.compareAvatars(shown, other);
         const dressed = difference();
         // Control for sensitivity with one of the smallest accessories.
         const missing = await prepareAvatar(other, {
@@ -498,17 +510,13 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
         return {
           dressed,
           noCuff,
-          dimensions: [shown.width, shown.height, other.width, other.height],
         };
       },
       { look, id },
     );
-    const { dressed, noCuff, dimensions } = comparison;
+    const { dressed, noCuff } = comparison;
     const detail = id + " " + JSON.stringify(comparison);
-    expect(dimensions.slice(0, 2), detail).toEqual(dimensions.slice(2));
-    expect(dressed.peak, detail).toBeLessThanOrEqual(16);
-    expect(dressed.mean, detail).toBeLessThan(0.05);
-    expect(dressed.excess, detail).toBeLessThanOrEqual(255);
+    expectSameAvatar(dressed, detail);
     expect(noCuff.excess, detail).toBeGreaterThan(255);
   }
   await page.locator("#leave-rehearsal").click();

@@ -62,7 +62,7 @@ test("muted play, replay and zero scores persist per song, leaving does not fini
     if (song.id === "flowers") {
       expect((await stats(page)).ballet.plays).toBe(1);
       await click(page, "#next");
-      await expect(page.locator(".map-caption")).toContainText("Dojang");
+      await expect(page.locator("#wish")).toBeVisible();
       await click(page, "[data-door=ballet]");
     } else {
       await click(page, "#again");
@@ -320,4 +320,28 @@ test("a treat rising through a fading swipe cannot score", async ({ page }) => {
   expect(box.y + box.height).toBeGreaterThan(line);
   await expect(page.locator("#points")).toHaveText("0");
   await expect(page.locator(".treat")).toHaveCount(2);
+});
+
+test("a zero-score Dojang round alone gives the wish, and Continue playing keeps ballet open", async ({
+  page,
+}) => {
+  await enter(page, "dojang");
+  await click(page, "#start");
+  await page.clock.fastForward(30500);
+  await expect(page.locator(".round-wish")).toContainText("For Willow,");
+  await expect(page.locator(".round-wish")).toContainText("Merry Christmas!");
+  await page.getByRole("button", { name: "Continue playing" }).click();
+  await expect(page.locator("[data-door=dojang]")).toHaveClass(/lit/);
+  await expect(page.locator("[data-door=ballet]")).not.toHaveClass(/lit/);
+  await click(page, "#wish");
+  await expect(page.locator(".letter-paper")).toContainText("For Willow,");
+  await page.getByRole("button", { name: "Continue playing" }).click();
+  await click(page, "[data-door=ballet]");
+  await expect(page.locator("#song")).toBeVisible();
+  await page.clock.resume();
+  await page.reload();
+  await page.locator(".env-open").click();
+  await page.locator(".folded-card").click();
+  await expect(page.locator("#wish")).toBeVisible();
+  expect(await stats(page)).toEqual({ dojang: { plays: 1, best: 0 } });
 });

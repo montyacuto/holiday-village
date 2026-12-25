@@ -1,7 +1,7 @@
 import { clothes } from "./wardrobe.js?v=shoulders";
 import { complexions } from "./portrait.js?v=shoulders";
 import { path, stamp, shoe, footBase } from "./figure.js?v=shoulders";
-import { skeleton } from "./rig.js?v=shoulders";
+import { skeleton } from "./rig.js?v=encore";
 import {
   drawNeckBack,
   drawChestAccessories,
@@ -700,13 +700,21 @@ function arm(c, rig, i, skin, top, pattern, sleeve, items) {
   c.save();
   c.translate(...z);
   c.rotate(rig.handAngle);
+  // Close the fingers into the guard as the knee chambers.
+  const fist = rig.grip;
   path(
     c,
-    "M-1.9 -1.6 Q-2.6 .3 -2.4 3.2 L-1.4 7 Q-.9 8 .1 7.4 L1.4 3.9 Q2.9 5.3 3 4.1 L2.1 .2 L1.8 -1.4Z",
+    `M-1.9 -1.6 Q${-2.6 - fist} .3 ${-2.4 - fist} 3.2
+      L${-1.4 - 1.6 * fist} ${7 - 1.6 * fist} Q-.9 ${8 - 1.4 * fist} ${0.1 + 2.3 * fist} ${7.4 - 1.8 * fist}
+      L${1.4 + 1.6 * fist} 3.9 Q${2.9 + fist} ${5.3 - fist} ${3 + 0.5 * fist} ${4.1 - 1.7 * fist} L2.1 .2 L1.8 -1.4Z`,
     skin[1],
     skin[0],
     0.67,
   );
+  if (fist > 0) {
+    c.globalAlpha *= fist;
+    path(c, "M2.8 3.9 Q1.2 3.8 .2 2.1", null, skin[0], 0.5);
+  }
   c.restore();
   const covered = outer?.sleeve
     ? outerFits[outer.piece.art].cuff
@@ -863,6 +871,41 @@ function skirt(c, image, piece, rig) {
   stamp(c, image, 80, 108, piece.width, piece.height, 0.5, 0);
   c.restore();
 }
+// Short, game-clock driven accents around the working foot and hands.
+// Stagger their radius and brightness so the costume stays readable.
+function flourish(c, rig, phase) {
+  const points = [
+    rig.legs[1][2],
+    ...rig.arms.map(({ bones: [, , [x, y]] }) => [
+      80 + (x - 80) * Math.cos(rig.chest) - (y - 110) * Math.sin(rig.chest),
+      110 + (x - 80) * Math.sin(rig.chest) + (y - 110) * Math.cos(rig.chest),
+    ]),
+  ];
+  for (const [i, p] of points.entries()) {
+    for (let j = 0; j < 5; j++) {
+      const t = (phase - j * 0.035) / 0.85;
+      if (t <= 0 || t >= 1) continue;
+      const a = j * 2.4 + i,
+        d = 9 + 22 * t;
+      const x = p[0] + Math.cos(a) * d,
+        y = p[1] + Math.sin(a) * d - t * 6;
+      if (x < -21 || x > 181 || y < 7 || y > 225) continue;
+      c.save();
+      c.translate(x, y);
+      c.globalAlpha = Math.sin(t * Math.PI);
+      const size = (j % 2 ? 2.9 : 4.7) * Math.sqrt(c.globalAlpha);
+      c.scale(size, size);
+      path(
+        c,
+        "M0 -1 Q.12 -.12 .86 0 Q.12 .12 0 1 Q-.12 .12 -.86 0 Q-.12 -.12 0 -1Z",
+        j % 2 ? "#ffdf81" : "#fffde8",
+        "#b67b36",
+        0.13,
+      );
+      c.restore();
+    }
+  }
+}
 export function drawRigged(c, look, motion, images, portrait) {
   const r = skeleton(motion),
     { shirt, sleeve, wig, bottom, foot, ornaments } = images;
@@ -880,6 +923,7 @@ export function drawRigged(c, look, motion, images, portrait) {
     c.beginPath();
     c.ellipse(80, 225, 34, 3.2, 0, 0, 2 * Math.PI);
     c.fill();
+    if (motion.spark != null) flourish(c, r, motion.spark);
   }
   const feet = clothes.feet[look.feet];
   const looseHem = lower.trousers && !ornaments.calves;

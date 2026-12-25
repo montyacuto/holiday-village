@@ -95,9 +95,7 @@ export function finishRound(person, id, score, song) {
   }
 }
 export function finishedVillage(person, list = buildings) {
-  return list
-    .filter((item) => item.counts)
-    .every((item) => person.rounds[item.id]?.plays > 0);
+  return list.some((item) => item.counts && person.rounds[item.id]?.plays > 0);
 }
 export const hitWindow = 0.21;
 export function balletHit(cue, now) {

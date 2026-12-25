@@ -1424,6 +1424,72 @@ h2 {
   margin-bottom: 8px;
   font-size: 36px;
 }
+.round-wish {
+  margin: 0 auto 13px;
+  max-width: 34ch;
+  font: 17px/1.29 var(--serif);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.round-wish h2 {
+  font-size: 23px;
+  line-height: 1.1;
+  margin: 0 7px 7px;
+}
+.round-wish.long-name h2 {
+  font-size: 18px;
+}
+.round-wish .signature {
+  font: 24px/1.25 var(--display);
+  color: var(--red);
+  margin-top: 4px;
+}
+@media (max-height: 640px) {
+  .result .round-wish {
+    font-size: 15px;
+    margin-bottom: 7px;
+  }
+  .round-wish h2,
+  .round-wish .signature {
+    font-size: 19px;
+    margin-block: 0 4px;
+  }
+  .result .result-stats {
+    margin-bottom: 7px;
+  }
+  .result .result-stats strong {
+    font-size: 22px;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .result .result-note {
+    align-self: center;
+    padding: 12px 17px 9px;
+    --corner: 28px;
+    max-height: calc(100dvh - 55px);
+    overflow: auto;
+  }
+  .result .round-wish {
+    font-size: 14px;
+  }
+  .result .round-wish h2,
+  .result .round-wish .signature {
+    font-size: 17px;
+  }
+  .result .result-note button {
+    min-height: 34px;
+    padding-block: 5px;
+    margin: 0;
+  }
+  .result .result-stats > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .result .result-stats span {
+    font-size: 12px;
+  }
+}
 .result-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;

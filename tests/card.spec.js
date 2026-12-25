@@ -163,8 +163,10 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await expect(
     page.getByRole("heading", { name: "Take a bow!" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Back to village" }).click();
-  await expect(page.locator(".map-caption")).toContainText("Dojang");
+  await expect(page.locator(".round-wish")).toContainText("Merry Christmas!");
+  await page.getByRole("button", { name: "Continue playing" }).click();
+  await expect(page.locator("#wish")).toBeVisible();
+  await expect(page.locator("[data-door=dojang]")).not.toHaveClass(/lit/);
   await door(page, "dojang");
   await page.getByRole("button", { name: "Start training" }).click();
   await page.clock.fastForward(1100);
@@ -176,7 +178,9 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await page.mouse.up();
   await expect(page.locator("#points")).toHaveText("50");
   await page.clock.fastForward(31000);
-  await page.getByRole("button", { name: "Open your holiday wish" }).click();
+  await expect(page.locator(".round-wish")).toContainText("Merry Christmas!");
+  await page.getByRole("button", { name: "Continue playing" }).click();
+  await page.locator("#wish").click();
   await expect(page.getByRole("heading", { name: "For River," })).toBeVisible();
   await page.clock.resume();
   await page.reload();
@@ -198,7 +202,8 @@ test("audio loads and begins on the dance button; mobile content fits", async ({
   await page.getByRole("button", { name: "Enter the village" }).click();
   await door(page, "ballet");
   const audio = page.waitForResponse(
-    (r) => r.url().endsWith("/assets/sugar-plum.mp3") && r.ok(),
+    (r) =>
+      new URL(r.url()).pathname.endsWith("/assets/sugar-plum.mp3") && r.ok(),
   );
   await page.getByRole("button", { name: "Start dancing" }).click();
   await audio;

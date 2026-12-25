@@ -27,7 +27,9 @@ test("profiles, replay and configurable completion", () => {
   finishRound(a, "ballet", 70);
   finishRound(a, "ballet", 20);
   assert.deepEqual(a.rounds.ballet, { plays: 2, best: 70 });
-  assert.equal(finishedVillage(a), false);
+  assert.equal(finishedVillage(a), true);
+  assert.equal(finishedVillage(b), false);
+  assert.equal(finishedVillage(a, [{ id: "wardrobe", counts: false }]), false);
   assert.equal(finishedVillage(a, [{ id: "ballet", counts: true }]), true);
   finishRound(a, "dojang", 0);
   assert.ok(finishedVillage(a));
@@ -233,4 +235,53 @@ test("the fifteen wardrobe designs can be worn as separate pieces and in coordin
     assert.equal(clothes.bottom[look.bottom].art, bottom);
     assert.deepEqual(normalizeLook(look), look);
   }
+});
+
+test("a Dojang cut snaps out quickly, returns to stance and can become a two-kick combo", () => {
+  const player = motionPlayer("dojang");
+  player.trigger(0);
+  const first = player.value(0.19);
+  assert.ok(first.thigh > 110 && first.knee > -15 && first.grip === 1);
+  assert.ok(player.value(0.34).knee < -100);
+  assert.deepEqual(player.value(0.6), staticMotion("stand"));
+  player.trigger(1);
+  assert.ok(player.value(1.19).thigh > first.thigh + 20);
+  player.trigger(2);
+  assert.ok(player.value(2.19).thigh > 145);
+  for (const chain of [true, false]) {
+    const combo = motionPlayer("dojang");
+    combo.trigger(0, 0, chain ? 1 : 4);
+    if (chain) {
+      const before = combo.value(0.055);
+      combo.trigger(0.055, 0, 2, 1);
+      assert.deepEqual(combo.value(0.055), before);
+    }
+    assert.ok(combo.value(0.184).knee > -16);
+    assert.ok(combo.value(0.284).knee < -100);
+    assert.ok(combo.value(0.41).thigh > 137 && combo.value(0.41).spark > 0);
+    assert.deepEqual(combo.value(0.88), staticMotion("stand"));
+  }
+});
+
+test("ballet redirects in motion, sustains a balance and extends the working leg on a streak", () => {
+  const dance = motionPlayer("ballet");
+  dance.trigger(0);
+  const current = dance.value(0.62);
+  const left = (current.shoulder - dance.value(0.619).shoulder) * 1000;
+  dance.trigger(0.62, 0, 2);
+  assert.deepEqual(dance.value(0.62), current);
+  const right = (dance.value(0.621).shoulder - current.shoulder) * 1000;
+  assert.ok(Math.abs(left - right) < 10 && Math.abs(left) > 25);
+  const second = dance.value(1.03);
+  assert.ok(second.leftShoulder - second.shoulder > 60);
+  assert.ok(second.knee < -90);
+  dance.trigger(1.12, 0.75, 3);
+  assert.deepEqual(dance.value(1.63), dance.value(1.81));
+  dance.trigger(2.31, 0, 4);
+  assert.ok(dance.value(2.72).thigh > 50);
+  dance.trigger(2.75, 0, 5);
+  assert.ok(dance.value(2.85).spark > 0);
+  dance.breakCombo();
+  assert.equal(dance.value(2.86).spark, undefined);
+  assert.deepEqual(dance.value(4.5), staticMotion("stand"));
 });

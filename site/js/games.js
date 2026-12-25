@@ -1,7 +1,7 @@
-import { motionPlayer } from "./rig.js?v=shoulders";
-import { avatar, prepareAvatar } from "./art.js?v=noel";
-import { tiles } from "./tiles.js?v=noel";
-import { treats } from "./treats.js?v=noel";
+import { motionPlayer } from "./rig.js?v=encore";
+import { avatar, prepareAvatar } from "./art.js?v=encore";
+import { tiles } from "./tiles.js?v=encore";
+import { treats } from "./treats.js?v=encore";
 
 export function playRound(root, id, look, muted, onFinish, onLeave, song) {
   const duration = song?.duration ?? 30;
@@ -15,7 +15,7 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
       node.addEventListener(type, fn, { signal: abort.signal });
   const recording =
     id === "ballet" && !muted
-      ? new Audio(new URL(`../assets/${song.id}.mp3`, import.meta.url))
+      ? new Audio(new URL(`../assets/${song.id}.mp3?v=encore`, import.meta.url))
       : null;
   if (recording) root.append(recording);
   let audioClock = Boolean(recording),
@@ -68,16 +68,18 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
   redraw.observe(arena);
   function miss() {
     combo = 0;
+    motion?.breakCombo();
     el("#combo").textContent = "";
   }
   function dance(now, length) {
-    motion?.trigger(now, length);
+    motion?.trigger(now, length, combo + 1);
     poseAs("dance");
     poseUntil = now + length;
   }
-  function add(amount, text, now, animate = true) {
-    if (animate) motion?.trigger(now);
-    if (++combo > 1) el("#combo").textContent = "×" + combo;
+  function add(amount, text, now, animate = true, chain = 0) {
+    combo++;
+    if (animate) motion?.trigger(now, 0, combo, chain);
+    if (combo > 1) el("#combo").textContent = "×" + combo;
     points += amount;
     el("#points").textContent = points;
     speak(text, now);

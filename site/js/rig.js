@@ -167,6 +167,7 @@ function sampleTrack(keys, t) {
     dt = b[0] - a[0],
     u = (t - a[0]) / dt,
     v = 1 - u;
+  if (a[1] === b[1]) return a[1];
   return (
     a[1] * v * v * (1 + 2 * u) +
     b[1] * u * u * (3 - 2 * u) +
@@ -203,11 +204,15 @@ function joint([x, y], length, degrees, side = 1) {
 export function skeleton(m) {
   const arms = [-1, 1].map((side) => {
     const shoulder = [80 + 15 * side, 73 - m.shoulderRise];
-    const elbow = joint(shoulder, 27.5, m.shoulder, side);
-    const forearm = m.shoulder + m.elbow;
+    const left = side < 0;
+    const angle = left ? (m.leftShoulder ?? m.shoulder) : m.shoulder;
+    const elbow = joint(shoulder, 27.5, angle, side);
+    const forearm = angle + (left ? (m.leftElbow ?? m.elbow) : m.elbow);
+    const wrist = left ? (m.leftWrist ?? m.wrist) : m.wrist;
     return {
       bones: [shoulder, elbow, joint(elbow, 25.5, forearm, side)],
-      handAngle: -side * (forearm + m.wrist) * radians,
+      handAngle: -side * (forearm + wrist) * radians,
+      grip: m.grip ?? 0,
     };
   });
   const hip = [88, 129],
@@ -229,34 +234,189 @@ export function skeleton(m) {
     skirt: m.skirt * radians,
   };
 }
-// A second hit starts from the currently displayed joint angles. Pad combos
-// from the same swipe share one motion. Game time also freezes during pause.
+
+// Gameplay poses share the rehearsal skeleton. Each arm is a shoulder,
+// elbow and wrist angle. The free leg is thigh, knee and pointed foot.
+function pose(left, right, leg, chest, head, skirt, shoulderRise = 0) {
+  const [leftShoulder, leftElbow, leftWrist] = left;
+  const [shoulder, elbow, wrist] = right;
+  const [thigh, knee, foot] = leg;
+  return {
+    leftShoulder,
+    leftElbow,
+    leftWrist,
+    shoulder,
+    elbow,
+    wrist,
+    thigh,
+    knee,
+    foot,
+    chest,
+    head,
+    skirt,
+    shoulderRise,
+  };
+}
+const standing = {
+  ...rest,
+  leftShoulder: rest.shoulder,
+  leftElbow: rest.elbow,
+  leftWrist: rest.wrist,
+};
+const low = [34, -39, -19],
+  side = [84, 16, -12],
+  crown = [157, 54, 20];
+const tendu = [27, -6, 52],
+  passe = [44, -112, 55];
+const open = pose(side, side, tendu, -2, 6, -3, 0.5);
+const gather = pose(low, low, [16, -7, 18], 1, -2, 1);
+const dances = [
+  open,
+  pose(crown, side, passe, -4, 8, -5, 2),
+  pose([62, -24, -15], crown, tendu, 4, -9, 4, 2),
+  pose([114, 17, 12], low, [37, -48, 48], -4, -5, -3, 1),
+];
+const balance = pose(crown, crown, passe, 0, -3, -2, 3.6);
+const extensions = [
+  pose([136, 18, 6], [82, -19, -16], [58, -5, 35], -7, 11, -8, 1.8),
+  pose([79, 20, -9], crown, [52, -8, 39], -5, -6, -6, 2),
+];
+
+function danceFrames(from, index, hold, special) {
+  const peak = hold ? Math.min(0.48, hold * 0.82) : 0.41;
+  const target = special
+    ? extensions[index % 2]
+    : hold
+      ? balance
+      : dances[index % dances.length];
+  const end = Math.max(peak, hold);
+  const frames = [[0, from]];
+  // Lift the knee before unfolding the leg. Ordinary steps let the
+  // wrists trail behind the elbows instead of moving as a rigid line.
+  if (special)
+    frames.push([peak * 0.44, pose([114, 14, -18], side, passe, -3, 3, -3, 1)]);
+  else if (from.shoulder < 30 && (from.leftShoulder ?? from.shoulder) < 30)
+    frames.push([
+      peak * 0.27,
+      pose([34, -22, -19], [34, -22, -19], [12, -9, 10], -1, 2, -1),
+    ]);
+  frames.push([peak, target]);
+  if (end > peak) frames.push([end, target]);
+  // Recover slowly. The next beat can redirect the movement before
+  // the arms close, without first passing through the standing pose.
+  frames.push(
+    [end + 0.42, target === open ? gather : open],
+    [end + 0.95, standing],
+  );
+  return frames;
+}
+
+const guard = [38, 116, 14],
+  block = [65, 77, 5];
+const chamber = pose(guard, guard, [91, -127, 28], -4, 3, -4);
+const highKick = pose(guard, [28, 125, 11], [142, -11, -87], -10, 6, -9);
+const snapKick = pose(block, guard, [114, -8, -73], -7, 4, -7);
+const axeKick = pose([67, 29, 5], guard, [152, -7, -96], -9, 5, -10);
+const recover = pose(guard, [47, 98, 8], [81, -116, 29], -4, 3, -4);
+function kickFrames(from, index, double) {
+  // The quick chamber and the first impact are identical for a single
+  // and a chained cut. A second target can add a kick mid-swipe.
+  const strike = [snapKick, highKick, axeKick][index % 3];
+  const frames = [
+    [0, from],
+    [0.095, chamber],
+    [0.184, strike],
+  ];
+  if (double)
+    frames.push(
+      [0.284, pose(block, guard, [100, -112, 12], -6, 4, -6)],
+      [0.392, strike === highKick ? snapKick : highKick],
+      [0.455, strike === highKick ? snapKick : highKick],
+    );
+  else if (strike === axeKick) frames.push([0.285, snapKick]);
+  else frames.push([0.232, strike]);
+  const hit = frames.at(-1)[0];
+  frames.push([hit + 0.112, recover], [hit + 0.35, standing]);
+  return frames;
+}
+
+function tracksFor(frames) {
+  return Object.entries(standing).map(([key, base]) => [
+    key,
+    frames.map(([time, p]) => [time, p[key] ?? base]),
+  ]);
+}
+
 export function motionPlayer(name) {
-  const { peak } = clips[name],
-    duration = name === "ballet" ? 0.87 : 0.93;
+  const ballet = name === "ballet";
   let start = -Infinity,
-    hold = 0,
-    from = rest;
+    duration = 0,
+    tracks = [],
+    serial = 0,
+    index = 0,
+    special = false,
+    sparkleAt = -Infinity;
+  let from = standing,
+    velocity = {};
   function value(now) {
-    const t = Math.max(0, now - start),
-      p = peak * duration;
-    const elapsed = t < p ? t : t < p + hold ? p : t - hold;
-    const next = sampleMotion(name, elapsed / duration);
-    const u = clamp(t / 0.14),
-      blend = u * u * (3 - 2 * u);
-    if (blend < 1)
-      for (const key of Object.keys(next))
-        next[key] = from[key] + (next[key] - from[key]) * blend;
+    const t = Math.max(0, now - start);
+    if (t >= duration) return rest;
+    if (!t) return from;
+    const next = {};
+    for (const [key, keys] of tracks) {
+      const v = sampleTrack(keys, t);
+      // Match the incoming velocity at a redirection. The correction
+      // disappears with zero slope before the first keyed pose.
+      const span = Math.min(0.16, keys[1][0]);
+      next[key] = v + (velocity[key] ?? 0) * t * (1 - clamp(t / span)) ** 2;
+    }
+    if (!ballet) {
+      const close = clamp(t / 0.085);
+      next.grip =
+        ((from.grip ?? 0) * (1 - close) + close) * clamp((duration - t) / 0.16);
+    }
+    // Allow a flourish to finish across a fast run of notes.
+    const age = now - sparkleAt;
+    if (age >= 0 && age < 0.38) next.spark = age / 0.38;
     return next;
   }
   return {
     value,
-    active: (now) => now < start + duration + hold,
-    trigger(now, holdSeconds = 0) {
-      if (now - start < 0.09) return;
-      from = value(now);
-      start = now;
-      hold = Math.max(0, holdSeconds - duration * peak);
+    active: (now) => now < start + duration,
+    breakCombo() {
+      sparkleAt = -Infinity;
+    },
+    trigger(now, hold = 0, combo = 1, chain = 0) {
+      const enhance = combo % 4 === 0 || chain > 0;
+      const followup = !ballet && now - start < 0.184;
+      if (followup && (!enhance || special)) return;
+      if (!followup) {
+        const current = value(now);
+        const prev = value(now - 0.004);
+        velocity = {};
+        if (ballet && now < start + duration) {
+          for (const key of Object.keys(standing)) {
+            const speed = (current[key] - prev[key]) / 0.004;
+            velocity[key] = Math.max(-320, Math.min(320, speed || 0));
+          }
+        }
+        from = current;
+        index = serial;
+        if (!ballet || (!hold && !enhance)) serial++;
+        start = now;
+      }
+      special = enhance;
+      const frames = ballet
+        ? danceFrames(
+            from,
+            special ? Math.floor(combo / 4) - 1 : index,
+            hold,
+            special,
+          )
+        : kickFrames(from, index, special);
+      if (special) sparkleAt = start + (ballet ? hold || 0.34 : 0.33);
+      tracks = tracksFor(frames);
+      duration = frames.at(-1)[0];
     },
   };
 }
