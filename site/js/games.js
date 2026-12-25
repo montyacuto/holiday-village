@@ -1,5 +1,6 @@
-import { avatar } from "./art.js?v=costumes";
-import { balletHit, heldLongEnough, crossPad } from "./rules.js?v=costumes";
+import { pilotOutfit, motionPlayer } from "./rig.js";
+import { avatar, prepareAvatar } from "./art.js?v=rehearsal";
+import { balletHit, heldLongEnough, crossPad } from "./rules.js?v=rehearsal";
 import { chart } from "./chart.js";
 
 const duration = 30;
@@ -58,15 +59,34 @@ export function playRound(root, id, look, muted, onFinish, onLeave) {
     feedback.textContent = text;
     feedbackUntil = now + 0.65;
   }
+  const motion =
+    pilotOutfit(look) && !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? motionPlayer(id)
+      : null;
+  let figure,
+    wasMoving = false;
+  if (motion)
+    prepareAvatar(doll, look).then((ready) => {
+      if (disposed || !ready) return;
+      figure = ready;
+      figure.draw(motion.value(time()));
+    });
   function poseAs(which) {
+    if (motion) return;
     if (pose !== which) {
       pose = which;
       avatar(doll, look, pose);
     }
   }
-  const redraw = new ResizeObserver(() => avatar(doll, look, pose || "stand"));
+  const redraw = new ResizeObserver(() => {
+    if (motion) {
+      figure?.resize();
+      figure?.draw(motion.value(time()));
+    } else avatar(doll, look, pose || "stand");
+  });
   redraw.observe(arena);
-  function add(amount, text, now) {
+  function add(amount, text, now, animate = true) {
+    if (animate) motion?.trigger(now);
     points += amount;
     el("#points").textContent = points;
     speak(text, now);
@@ -132,6 +152,7 @@ export function playRound(root, id, look, muted, onFinish, onLeave) {
       pressed = { cue, score };
       el("#dance-key").classList.add("holding");
       speak("Hold…", now);
+      motion?.trigger(now, cue.hold);
       poseAs("dance");
       poseUntil = cue.at + cue.hold;
     } else add(score, score === 100 ? "On beat!" : "Nice!", now);
@@ -142,7 +163,7 @@ export function playRound(root, id, look, muted, onFinish, onLeave) {
       { cue, score } = pressed;
     pressed = null;
     el("#dance-key").classList.remove("holding");
-    if (heldLongEnough(cue, now)) add(score + 50, "Held it!", now);
+    if (heldLongEnough(cue, now)) add(score + 50, "Held it!", now, false);
     else speak("A little longer", now);
   }
   if (id === "ballet") {
@@ -255,7 +276,11 @@ export function playRound(root, id, look, muted, onFinish, onLeave) {
         return;
       }
       el("#clock").textContent = Math.ceil(duration - now) + "s";
-      if (now > poseUntil) poseAs("stand");
+      if (motion) {
+        const moving = motion.active(now);
+        if (moving || wasMoving) figure?.draw(motion.value(now));
+        wasMoving = moving;
+      } else if (now > poseUntil) poseAs("stand");
       if (now > feedbackUntil && feedback.textContent)
         feedback.textContent = "";
       if (id === "ballet") {

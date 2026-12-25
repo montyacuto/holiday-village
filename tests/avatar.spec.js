@@ -71,7 +71,7 @@ test("a returning recipient can edit four independent appearance settings", asyn
     const matches = await doll.evaluate(
       async (shown, { look, pose }) => {
         const { avatar } = await import(
-          new URL("js/art.js?v=costumes", document.baseURI)
+          new URL("js/art.js?v=rehearsal", document.baseURI)
         );
         const expected = document.createElement("canvas");
         expected.style.cssText = `position:fixed;left:-10000px;width:${shown.clientWidth}px`;
@@ -103,7 +103,7 @@ test("hair registers to one face, and clothing covers the same joints in every p
   await page.goto("./");
   const issues = await page.evaluate(async (start) => {
     const { avatar } = await import(
-      new URL("js/art.js?v=costumes", document.baseURI)
+      new URL("js/art.js?v=rehearsal", document.baseURI)
     );
     const c = document.createElement("canvas");
     c.style.width = "160px";
@@ -258,6 +258,12 @@ test("outfits can be tried on, mixed with ballet pieces, and saved per recipient
     await expect(choose(piece)).toHaveAttribute("aria-pressed", "true");
   }
   await choose("Ballet wrap").click();
+  await button("Try moves").click();
+  await expect(
+    page.getByRole("heading", { name: "Dress rehearsal" }),
+  ).toBeVisible();
+  await page.locator("#leave-rehearsal").click();
+  await expect(choose("Ballet wrap")).toHaveAttribute("aria-pressed", "true");
   await button("Outfits").click();
   await expect(parts.locator("[aria-pressed=true]")).toHaveCount(0);
   await button("Enter the village").click();

@@ -1,6 +1,8 @@
-import { buildings } from "./rules.js?v=costumes";
+import { pilotOutfit, staticMotion } from "./rig.js";
+import { drawRigged } from "./rig-figure.js";
+import { buildings } from "./rules.js?v=rehearsal";
 import { complexions, dyes, irises, drawHead } from "./portrait.js";
-import { drawFigure, bareFoot } from "./figure.js?v=costumes";
+import { drawFigure, bareFoot } from "./figure.js?v=rehearsal";
 import { clothes } from "./wardrobe.js";
 
 const directory = new URL("../assets/print/", import.meta.url);
@@ -77,7 +79,8 @@ export async function paintHairSample(canvas, look) {
   c.translate(-80, -41);
   drawHead(c, look, wig);
 }
-export async function avatar(canvas, look, pose = "stand", portrait = false) {
+export async function prepareAvatar(canvas, look) {
+  look = { ...look };
   const revision = (revisions.get(canvas) || 0) + 1;
   revisions.set(canvas, revision);
   const [wig, shirt, bottom, foot, accessory] = await Promise.all(
@@ -90,19 +93,41 @@ export async function avatar(canvas, look, pose = "stand", portrait = false) {
     ].map(bitmap),
   );
   if (!canvas.isConnected || revisions.get(canvas) !== revision) return;
-  const w = Math.max(
-    1,
-    Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)),
-  );
-  const h = Math.round((w * 250) / 160);
-  if (canvas.width !== w) canvas.width = w;
-  if (canvas.height !== h) canvas.height = h;
+  const images = { wig, shirt, bottom, foot, accessory },
+    pilot = pilotOutfit(look);
   const c = canvas.getContext("2d");
-  c.resetTransform();
-  c.clearRect(0, 0, w, h);
-  c.scale(w / 160, h / 250);
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  drawFigure(c, look, pose, { wig, shirt, bottom, foot, accessory }, portrait);
-  canvas.dataset.painted = "true";
+  function resize() {
+    const w = Math.max(
+        1,
+        Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)),
+      ),
+      h = Math.round((w * 250) / 160);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+  }
+  resize();
+  function draw(pose = "stand", portrait = false) {
+    if (revisions.get(canvas) !== revision) return;
+    c.resetTransform();
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.scale(canvas.width / 160, canvas.height / 250);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    if (pilot)
+      drawRigged(
+        c,
+        look,
+        pilot,
+        typeof pose === "string" ? staticMotion(pose) : pose,
+        images,
+        portrait,
+      );
+    else drawFigure(c, look, pose, images, portrait);
+    canvas.dataset.painted = "true";
+  }
+  return { draw, resize };
+}
+export async function avatar(canvas, look, pose = "stand", portrait = false) {
+  const figure = await prepareAvatar(canvas, look);
+  figure?.draw(pose, portrait);
 }

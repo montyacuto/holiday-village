@@ -1,3 +1,9 @@
+import {
+  sampleMotion,
+  skeleton,
+  motionPlayer,
+  staticMotion,
+} from "../site/js/rig.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -65,4 +71,46 @@ test("legacy looks acquire independent color choices", () => {
     hairColor: 0,
     eye: 3,
   });
+});
+
+test("both motion clips keep bone lengths and the support foot fixed between keys", () => {
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const name of ["ballet", "dojang"]) {
+    const initial = skeleton(sampleMotion(name, 0));
+    assert.deepEqual(sampleMotion(name, 0), sampleMotion(name, 1));
+    for (let step = 0; step <= 100; step++) {
+      const rig = skeleton(sampleMotion(name, step / 100));
+      assert.deepEqual(rig.legs[0], initial.legs[0]);
+      for (const [i, arm] of rig.arms.entries())
+        for (const j of [1, 2]) {
+          assert.ok(
+            Math.abs(
+              dist(arm.bones[j - 1], arm.bones[j]) -
+                dist(initial.arms[i].bones[j - 1], initial.arms[i].bones[j]),
+            ) < 1e-8,
+          );
+          assert.ok(
+            Math.abs(
+              dist(rig.legs[i][j - 1], rig.legs[i][j]) -
+                dist(initial.legs[i][j - 1], initial.legs[i][j]),
+            ) < 1e-8,
+          );
+        }
+    }
+  }
+  const high = skeleton(sampleMotion("ballet", 0.63)),
+    kick = skeleton(sampleMotion("dojang", 0.5));
+  assert.ok(high.arms.every((arm) => arm.bones[2][1] < 27));
+  assert.ok(kick.legs[1][2][0] > 135 && kick.legs[1][2][1] < 85);
+});
+test("repeated hits blend from the current pose and a held ballet cue sustains its crest", () => {
+  const kick = motionPlayer("dojang");
+  kick.trigger(1);
+  const midway = kick.value(1.32);
+  kick.trigger(1.32);
+  assert.deepEqual(kick.value(1.32), midway);
+  assert.deepEqual(kick.value(4), staticMotion("stand"));
+  const dance = motionPlayer("ballet");
+  dance.trigger(0, 1.4);
+  assert.deepEqual(dance.value(0.85), dance.value(1.35));
 });

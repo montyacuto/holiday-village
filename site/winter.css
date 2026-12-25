@@ -1413,3 +1413,104 @@ dialog::backdrop {
     overflow-y: auto;
   }
 }
+
+.wardrobe-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wardrobe-heading .secondary {
+  flex: none;
+}
+.rehearsal {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 6px;
+  background: var(--floor) var(--room) center/cover;
+}
+.rehearsal-heading {
+  justify-self: start;
+  color: var(--paper);
+  text-shadow: 0 1px 5px #1d2528;
+}
+.rehearsal-heading .back {
+  color: inherit;
+  text-shadow: inherit;
+}
+.rehearsal-heading h1 {
+  margin: 0;
+}
+.rehearsal-stage {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.rehearsal-stage .doll {
+  height: 100%;
+  max-width: 100%;
+}
+.rehearsal-desk {
+  width: min(100%, 405px);
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  border: 1px solid #a68d6b;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 1px 3px 0 #352c2340;
+}
+.rehearsal-moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.rehearsal-moves button {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  min-height: 44px;
+}
+.rehearsal-moves [aria-pressed="true"] {
+  background: #e0ead9;
+  border: 2px solid var(--forest);
+  color: var(--forest);
+  font-weight: bold;
+}
+.rehearsal-transport {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.rehearsal-transport button {
+  min-width: 92px;
+}
+.rehearsal-transport input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--forest);
+  padding: 0;
+  cursor: pointer;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .rehearsal {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    column-gap: 16px;
+  }
+  .rehearsal-stage {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .rehearsal-heading,
+  .rehearsal-desk {
+    grid-column: 2;
+    align-self: end;
+  }
+}

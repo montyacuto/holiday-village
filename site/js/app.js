@@ -1,3 +1,5 @@
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js";
+import { pilotOutfit } from "./rig.js";
 import { outfits } from "./wardrobe.js";
 import {
   KEY,
@@ -8,15 +10,15 @@ import {
   cleanName,
   finishRound,
   finishedVillage,
-} from "./rules.js?v=costumes";
+} from "./rules.js?v=rehearsal";
 import {
   town,
   avatar,
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=costumes";
-import { playRound } from "./games.js?v=costumes";
+} from "./art.js?v=rehearsal";
+import { playRound } from "./games.js?v=rehearsal";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -210,11 +212,10 @@ const labels = {
   feet: "Shoes",
   accessory: "Accessory",
 };
-function wardrobe() {
-  let field = "top";
-  const draft = { ...person.look };
+function wardrobe(initialLook = person.look, field = "top") {
+  const draft = { ...initialLook };
   page(
-    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><h1>The wardrobe</h1><div class="closet-layout"><div class="dressing-floor"><div class="mirror"><canvas width="160" height="250" class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Avatar categories">${Object.entries(
+    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><div class="wardrobe-heading"><h1>The wardrobe</h1><button class="secondary" id="try-moves">Try moves</button></div><div class="closet-layout"><div class="dressing-floor"><div class="mirror"><canvas width="160" height="250" class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Avatar categories">${Object.entries(
       labels,
     )
       .map(
@@ -292,6 +293,14 @@ function wardrobe() {
         draw();
       }),
   );
+  bind("#try-moves", () =>
+    rehearsal(
+      draft,
+      pilotOutfit(draft) || "ballet",
+      () => wardrobe(draft, field),
+      "Wardrobe",
+    ),
+  );
   art(".doll", draw);
   choices();
   bind("#wear", () => {
@@ -301,6 +310,12 @@ function wardrobe() {
     map();
   });
   bind("#back", map);
+}
+function rehearsal(look, move, onLeave, label) {
+  page(rehearsalMarkup, "rehearsal");
+  document.querySelector("#leave-rehearsal").textContent = "‹ " + label;
+  bind("#leave-rehearsal", onLeave);
+  stopRound = runRehearsal(app, look, move);
 }
 const studio = {
   ballet: {
@@ -411,5 +426,19 @@ drawer.onclick = (e) => {
     if (e.clientX > r.right || e.clientY > r.bottom) drawer.close();
   }
 };
-if (person) envelope();
+const preview = new URL(location.href).searchParams.get("rehearsal");
+if (preview === "ballet" || preview === "dojang") {
+  rehearsal(
+    person?.look ?? normalizeLook(),
+    preview,
+    () => {
+      const url = new URL(location.href);
+      url.searchParams.delete("rehearsal");
+      history.replaceState(null, "", url);
+      if (person) envelope();
+      else entry();
+    },
+    "Holiday card",
+  );
+} else if (person) envelope();
 else entry();

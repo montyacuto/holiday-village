@@ -96,7 +96,7 @@ const poses = {
   },
 };
 
-function path(c, d, fill, stroke, width = 0.8) {
+export function path(c, d, fill, stroke, width = 0.8) {
   const p = new Path2D(d);
   if (fill) {
     c.fillStyle = fill;
@@ -120,7 +120,7 @@ function between(a, b, t) {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 // A single contour spans both bones; the elbow or knee stays closed as it bends.
-function limb(c, [a, b, end], widths, fill, stroke) {
+export function limb(c, [a, b, end], widths, fill, stroke) {
   const n = normal(a, b),
     m = normal(b, end);
   const bisector = [n[0] + m[0], n[1] + m[1]];
@@ -147,7 +147,7 @@ function limb(c, [a, b, end], widths, fill, stroke) {
     stroke,
   );
 }
-function stamp(c, image, x, y, w, h, anchorX = 0.5, anchorY = 0.5) {
+export function stamp(c, image, x, y, w, h, anchorX = 0.5, anchorY = 0.5) {
   if (image) c.drawImage(image, x - w * anchorX, y - h * anchorY, w, h);
 }
 
@@ -269,11 +269,12 @@ export function bareFoot(c, [shadow, skin, light]) {
   path(c, "M-.8 1.7 Q1.9 3.7 5.6 4.1", null, light, 0.65);
   path(c, "M8.2 4.8 Q9.4 4.9 9.6 5.9 M6.7 5.1 l.6 .9", null, shadow, 0.46);
 }
-function shoe(c, image, piece, leg, side, pose, complexion) {
+export function shoe(c, image, piece, leg, side, pose, complexion, rotation) {
   const ankle = leg[2],
     active = side === 1;
   const turn =
-    active && pose === "kick" ? -1.18 : active && pose === "dance" ? 0.84 : 0;
+    rotation ??
+    (active && pose === "kick" ? -1.18 : active && pose === "dance" ? 0.84 : 0);
   c.save();
   c.translate(...ankle);
   c.rotate(turn);
@@ -293,7 +294,7 @@ function shoe(c, image, piece, leg, side, pose, complexion) {
   stamp(c, image, 0, 0, ...piece.fit);
   c.restore();
 }
-function trousers(c, image, legs, piece) {
+export function trousers(c, image, legs, piece) {
   if (!image) return;
   // Each print registers its seams on the same 185-unit pattern.
   // The two panels share the rise and crotch, then follow their own knee and cuff.
@@ -382,7 +383,7 @@ function trousers(c, image, legs, piece) {
     }
   }
 }
-function textureTriangle(c, image, uv, points, indices) {
+export function textureTriangle(c, image, uv, points, indices) {
   const [a, b, d] = indices.map((i) => [
     uv[i][0] * image.width,
     uv[i][1] * image.height,
