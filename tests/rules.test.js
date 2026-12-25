@@ -9,6 +9,7 @@ import {
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildings,
   closet,
   newRecipient,
   normalizeLook,
@@ -240,7 +241,7 @@ test("the fifteen wardrobe designs can be worn as separate pieces and in coordin
   }
 });
 
-test("a Dojang cut snaps out quickly, returns to stance and can become a two-kick combo", () => {
+test("a Dojo cut snaps out quickly, returns to stance and can become a two-kick combo", () => {
   const player = motionPlayer("dojang");
   player.trigger(0);
   const first = player.value(0.19);
@@ -335,7 +336,7 @@ test("a broken recipient or score cannot hide another card or inject markup", ()
   assert.deepEqual(restoreProfiles(saved), saved);
 });
 
-test("every wardrobe thumbnail, worn piece and hairstyle ships with the card", async () => {
+test("all village buildings and wardrobe pieces ship with the card", async () => {
   const { clothes } = await import("../site/js/wardrobe.js");
   // Match filenames exactly even when developing on a case-insensitive disk.
   const prints = new Set(
@@ -344,6 +345,7 @@ test("every wardrobe thumbnail, worn piece and hairstyle ships with the card", a
   function check(key, name) {
     assert.ok(prints.has(key + ".webp"), `${name} is missing ${key}.webp`);
   }
+  for (const { facade, name } of buildings) check(facade, name);
   for (const piece of Object.values(clothes).flat()) {
     if (piece.art === null) continue; // Bare feet and no accessory
     check(piece.thumbnail ?? piece.art, piece.name);

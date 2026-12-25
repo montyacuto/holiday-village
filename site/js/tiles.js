@@ -1,4 +1,4 @@
-import { balletHit, hitWindow, heldLongEnough } from "./rules.js?v=encore";
+import { balletHit, hitWindow, heldLongEnough } from "./rules.js?v=post";
 
 const keys = ["d", "f", "j", "k"];
 const lead = 1.55;

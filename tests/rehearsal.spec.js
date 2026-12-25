@@ -32,7 +32,7 @@ test("rehearsal links can be scrubbed and replayed without creating a recipient"
   page.on("pageerror", (e) => faults.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const [move, next] of [
-    ["ballet", "Dojang kick"],
+    ["ballet", "Dojo kick"],
     ["dojang", "Ballet arm rise"],
   ]) {
     await page.goto("./?rehearsal=" + move);
@@ -144,10 +144,10 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=encore"),
+        await import("./js/art.js?v=post"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
-      { defaultLook } = await import("./js/rules.js?v=encore");
+      { defaultLook } = await import("./js/rules.js?v=post");
     const issues = [];
     for (const [name, id] of [
       ["ballet", 0],
@@ -206,10 +206,10 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=encore"),
+        await import("./js/art.js?v=post"),
       { sampleMotion, skeleton } = await import("./js/rig.js?v=encore"),
-      { clothes } = await import("./js/wardrobe.js?v=shoulders"),
-      { defaultLook } = await import("./js/rules.js?v=encore");
+      { clothes } = await import("./js/wardrobe.js?v=post"),
+      { defaultLook } = await import("./js/rules.js?v=post");
     const canvas = document.createElement("canvas");
     canvas.style.width = "200px";
     document.body.append(canvas);
@@ -294,9 +294,9 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=encore"),
+        await import("./js/art.js?v=post"),
       { skeleton, sampleMotion } = await import("./js/rig.js?v=encore"),
-      { defaultLook } = await import("./js/rules.js?v=encore");
+      { defaultLook } = await import("./js/rules.js?v=post");
     const pieces = [
       ["zipper-warmers"],
       ["zipper-warmers", "stud-cuff"],
@@ -368,7 +368,7 @@ test("combo gestures keep the costume, moving limbs and footwear inside the fram
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameInset, frameWidth } =
-      await import("./js/art.js?v=encore");
+      await import("./js/art.js?v=post");
     const { motionPlayer, skeleton } = await import("./js/rig.js?v=encore");
     const canvas = document.createElement("canvas");
     canvas.style.width = 288 / Math.min(2, devicePixelRatio) + "px";

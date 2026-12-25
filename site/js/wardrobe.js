@@ -3,7 +3,7 @@ export const clothes = {
   top: [
     { name: "Ballet wrap", art: "wrap", height: 59, color: "#b77d77" },
     { name: "Striped knit", art: "knit", height: 51, color: "#3f5145" },
-    { name: "Dojang jacket", art: "jacket", height: 59, color: "#eadcc7" },
+    { name: "Dojo jacket", art: "jacket", height: 59, color: "#eadcc7" },
     { name: "Star tee", art: "tee", height: 53, color: "#39363c" },
     {
       name: "Frost bodice",

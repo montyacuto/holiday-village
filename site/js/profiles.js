@@ -1,4 +1,4 @@
-import { buildings, cleanName, normalizeLook } from "./rules.js?v=encore";
+import { buildings, cleanName, normalizeLook } from "./rules.js?v=post";
 
 const count = (value) => Number.isSafeInteger(value) && value >= 0;
 

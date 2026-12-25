@@ -518,7 +518,7 @@ h2 {
   left: var(--x);
   bottom: var(--baseline);
   width: var(--pw);
-  height: 48%;
+  height: 44%;
   transform: translateX(-50%);
   display: flex;
   align-items: flex-end;
@@ -567,14 +567,14 @@ h2 {
 .map-door:focus-visible {
   outline-offset: 8px;
 }
-@container town (max-aspect-ratio:4/5) {
+@container town (max-aspect-ratio:4/5) or ((max-width:560px) and (min-height:440px)) {
   .valley {
     background-image: url("./assets/print/valley-tall.webp");
   }
   .town-building {
     left: var(--px);
     bottom: calc(100% - var(--py));
-    height: 24%;
+    height: 21%;
     width: 40%;
   }
 }
@@ -743,7 +743,7 @@ h2 {
   text-shadow: 0 2px 3px #1c373e;
 }
 .map-title h1 {
-  font-size: clamp(34px, 6vw, 72px);
+  font-size: clamp(min(9vw, 34px), 6vw, 72px);
 }
 .map-foot {
   position: absolute;
@@ -1422,36 +1422,7 @@ h2 {
   margin-bottom: 8px;
   font-size: 36px;
 }
-.round-wish {
-  margin: 0 auto 13px;
-  max-width: 34ch;
-  font: 17px/1.29 var(--serif);
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.round-wish h2 {
-  font-size: 23px;
-  line-height: 1.1;
-  margin: 0 7px 7px;
-}
-.round-wish.long-name h2 {
-  font-size: 18px;
-}
-.round-wish .signature {
-  font: 24px/1.25 var(--display);
-  color: var(--red);
-  margin-top: 4px;
-}
 @media (max-height: 640px) {
-  .result .round-wish {
-    font-size: 15px;
-    margin-bottom: 7px;
-  }
-  .round-wish h2,
-  .round-wish .signature {
-    font-size: 19px;
-    margin-block: 0 4px;
-  }
   .result .result-stats {
     margin-bottom: 7px;
   }
@@ -1466,13 +1437,6 @@ h2 {
     --corner: 28px;
     max-height: calc(100dvh - 55px);
     overflow: auto;
-  }
-  .result .round-wish {
-    font-size: 14px;
-  }
-  .result .round-wish h2,
-  .result .round-wish .signature {
-    font-size: 17px;
   }
   .result .result-note button {
     min-height: 34px;
@@ -1900,9 +1864,6 @@ dialog::backdrop {
   }
   .map-caption {
     padding: 7px 13px;
-  }
-  .map-foot .primary {
-    min-height: 37px;
   }
   .letter-paper {
     width: min(100%, 700px);

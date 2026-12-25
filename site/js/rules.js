@@ -1,26 +1,34 @@
-import { clothes, wearAccessories } from "./wardrobe.js?v=shoulders";
+import { clothes, wearAccessories } from "./wardrobe.js?v=post";
 export const KEY = "winterpost:holiday-village:v1";
 export const buildings = [
   {
     id: "wardrobe",
     name: "Wardrobe",
     action: "Change your look",
-    facade: "shop",
+    facade: "atelier",
     counts: false,
   },
   {
     id: "ballet",
     name: "Ballet Studio",
     action: "Dance to the beat",
-    facade: "studio",
+    facade: "conservatory",
     counts: true,
   },
   {
+    // Keep the original key for saved scores, art and rehearsal links.
     id: "dojang",
-    name: "Dojang",
+    name: "Dojo",
     action: "Slice the treats",
     facade: "hall",
     counts: true,
+  },
+  {
+    id: "post-office",
+    name: "Post Office",
+    action: "Read your holiday note",
+    facade: "post-office",
+    counts: false,
   },
 ];
 export const closet = {

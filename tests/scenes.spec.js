@@ -95,9 +95,10 @@ test("the envelope reveals a folded card that expands into the playable viewport
   expect(bounds.height).toBeGreaterThan(185);
 });
 
-async function dressedVillage(page) {
+async function dressedVillage(page, rounds = {}) {
   const person = newRecipient("Skye", "skye");
   person.dressed = true;
+  person.rounds = rounds;
   await page.addInitScript(
     ({ key, person }) => {
       localStorage.setItem(
@@ -195,7 +196,7 @@ test("two planted kicks lead into a jumping spin and a controlled landing", asyn
   await expect(page.locator(".village-page")).toHaveCount(0);
   const canvas = page.locator(".kicks");
   await expect(canvas).toBeVisible();
-  await expect(page.locator(".arrival")).toHaveText("Opening the Dojang");
+  await expect(page.locator(".arrival")).toHaveText("Opening the Dojo");
   await expect(page.locator(".game-module")).toHaveAttribute("inert", "");
 
   // Sample just the dark cutout, ignoring the translucent shadow and gold
@@ -283,3 +284,66 @@ for (const room of ["ballet", "dojang"]) {
     ).toBeVisible();
   });
 }
+
+test("village labels stay tappable and a saved Dojo score opens the Post Office", async ({
+  page,
+}) => {
+  await dressedVillage(page, { dojang: { plays: 1, best: 250 } });
+  const signs = page.locator(".map-door .door-sign");
+  await expect(signs).toHaveText([
+    "Wardrobe",
+    "Ballet Studio",
+    "Dojo ✓",
+    "Post Office",
+  ]);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [390, 664],
+    [844, 390],
+    [550, 550],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        signs.evaluateAll((items) =>
+          items.every((sign) => {
+            const box = sign.getBoundingClientRect();
+            // The pond begins two-thirds down the right edge of both paintings.
+            const door = sign.closest("button");
+            if (
+              door.dataset.door === "post-office" &&
+              box.bottom > (innerHeight * 2) / 3
+            )
+              return false;
+            const atSign = document.elementFromPoint(
+              box.left + box.width / 2,
+              box.top + box.height * 0.4,
+            );
+            return (
+              box.left >= 0 &&
+              box.right <= innerWidth &&
+              box.bottom <= innerHeight &&
+              door.contains(atSign)
+            );
+          }),
+        ),
+      )
+      .toBe(true);
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.locator("[data-door=post-office] .door-sign").click();
+  await expect(page.locator(".arrival")).toHaveCount(0);
+  await expect(page.locator(".letter-paper")).toContainText("For Skye,");
+  await expect(page.locator("#results")).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue playing" }).click();
+  await expect(page.getByRole("button", { name: "Post Office" })).toBeEnabled();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator("[data-door=dojang] .door-sign").click();
+  await expect(
+    page.getByRole("heading", { name: "Dojo", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("#personal")).toContainText("Best score 250");
+});

@@ -1,4 +1,4 @@
-import { clothes } from "./wardrobe.js?v=shoulders";
+import { clothes } from "./wardrobe.js?v=post";
 import { complexions } from "./portrait.js?v=shoulders";
 import { path, stamp, shoe, footBase } from "./figure.js?v=shoulders";
 import { skeleton } from "./rig.js?v=encore";

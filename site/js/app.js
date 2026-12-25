@@ -1,17 +1,17 @@
 import { songs } from "./chart.js?v=encore";
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=encore";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=post";
 import {
   openLetter,
   unfoldCard,
   showMapLabels,
   enterBuilding,
-} from "./transitions.js?v=encore";
+} from "./transitions.js?v=post";
 import {
   outfits,
   clothes,
   toggleAccessory,
   wearOutfit,
-} from "./wardrobe.js?v=shoulders";
+} from "./wardrobe.js?v=post";
 import {
   KEY,
   closet,
@@ -20,7 +20,7 @@ import {
   cleanName,
   finishRound,
   finishedVillage,
-} from "./rules.js?v=encore";
+} from "./rules.js?v=post";
 import {
   town,
   scenery,
@@ -28,9 +28,9 @@ import {
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=encore";
-import { playRound } from "./games.js?v=drift";
-import { restoreProfiles } from "./profiles.js?v=drift";
+} from "./art.js?v=post";
+import { playRound } from "./games.js?v=post";
+import { restoreProfiles } from "./profiles.js?v=post";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -226,31 +226,28 @@ function envelope() {
 }
 function map() {
   const hint = person.dressed
-    ? "Play either game to open your holiday wish."
+    ? "Finish a game to get your letter."
     : "Pick an outfit at the Wardrobe.";
   page(
     `<section class="village-page">
       <div class="map-picture">${town(person.rounds, { playable: true, dressed: person.dressed })}</div>
       <div class="map-title"><h1>Winter Village</h1></div>
-      <div class="map-foot">${
-        finishedVillage(person)
-          ? '<button class="primary" id="wish">Read your holiday wish</button>'
-          : `<p class="map-caption">${hint}</p>`
-      }</div>
+      ${finishedVillage(person) ? "" : `<div class="map-foot"><p class="map-caption">${hint}</p></div>`}
     </section>`,
     "map",
   );
   const view = app.querySelector(".village-page");
   for (const door of view.querySelectorAll("[data-door]")) {
     door.onclick = () => {
-      if (view.inert) return;
+      if (view.inert || door.disabled) return;
       view.inert = true;
       const id = door.dataset.door;
-      const painted = id === "wardrobe" ? wardrobe() : gameIntro(id);
+      let painted;
+      if (id === "post-office") finale();
+      else painted = id === "wardrobe" ? wardrobe() : gameIntro(id);
       enterBuilding(app, view, door, painted);
     };
   }
-  bind("#wish", finale);
 }
 const labels = {
   outfits: "Outfits",
@@ -429,7 +426,7 @@ const studio = {
     start: "Start dancing",
   },
   dojang: {
-    title: "Dojang",
+    title: "Dojo",
     instruction:
       "Slice the treats any way you like. Follow the glowing lines for bonus points!",
     start: "Start training",
@@ -513,34 +510,31 @@ function game(id, song) {
     person.look,
     saved.muted,
     (score) => {
-      let firstVisit;
+      let firstGame;
       save(() => {
-        firstVisit = !person.rounds[id]?.plays;
+        firstGame = !finishedVillage(person);
         finishRound(person, id, score, song?.id);
       });
-      result(id, score, firstVisit, song);
+      const showResults = () => result(id, score, song);
+      if (firstGame) finale(showResults);
+      else showResults();
     },
     map,
     song,
   );
 }
-function wishText() {
-  return `<p>Come in out of the snow! We saved you the mug of cocoa with the most marshmallows.</p>
-    <p class="signature">Merry Christmas!</p>`;
-}
-function result(id, score, firstVisit, song) {
+function result(id, score, song) {
   page(
     `<section class="module result room-${id}">
       ${scenery(id + "-room")}
       <h1>${id === "ballet" ? "Take a bow!" : "Time’s up!"}</h1>
       <div class="result-doll"><canvas width="216" height="250" class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div>
       <div class="result-note stationery">
-        ${firstVisit ? `<div class="round-wish ${nameSize()}"><h2>For ${name()},</h2>${wishText()}</div>` : ""}
         <div class="result-stats">
           <div><strong>${score}</strong><span>Score</span></div>
           <div><strong>${song ? person.rounds[id].songs[song.id] : person.rounds[id].best}</strong><span>Personal best</span></div>
         </div>
-        <button class="primary" id="next">Continue playing</button>
+        <button class="primary" id="next">Return to the village</button>
         <button class="text-button" id="again">Play again</button>
       </div>
     </section>`,
@@ -550,18 +544,21 @@ function result(id, score, firstVisit, song) {
   bind("#next", map);
   bind("#again", () => gameIntro(id, song));
 }
-function finale() {
+function finale(showResults) {
   page(
     `<article class="finale">
+      ${showResults ? '<button class="back" id="results">‹ Results</button>' : ""}
       <div class="letter-paper stationery ${nameSize()}">
         <div class="mini-landscape">${town(person.rounds)}</div>
         <h1>For ${name()},</h1>
-        ${wishText()}
+        <p>Come in out of the snow! We saved you the mug of cocoa with the most marshmallows.</p>
+        <p class="signature">Merry Christmas!</p>
         <button id="home" class="primary">Continue playing</button>
       </div>
     </article>`,
     "finale",
   );
+  if (showResults) bind("#results", showResults);
   bind("#home", map);
 }
 menu.onclick = () => {

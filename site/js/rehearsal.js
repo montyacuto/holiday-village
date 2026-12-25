@@ -1,6 +1,6 @@
-import { outfits, clothes } from "./wardrobe.js?v=shoulders";
-import { normalizeLook } from "./rules.js?v=encore";
-import { prepareAvatar, scenery, waitForArt } from "./art.js?v=encore";
+import { outfits, clothes } from "./wardrobe.js?v=post";
+import { normalizeLook } from "./rules.js?v=post";
+import { prepareAvatar, scenery, waitForArt } from "./art.js?v=post";
 import { clips, sampleMotion } from "./rig.js?v=encore";
 
 export const rehearsalMarkup = `<section class="module rehearsal room-ballet">
@@ -8,7 +8,7 @@ export const rehearsalMarkup = `<section class="module rehearsal room-ballet">
   <div class="rehearsal-stage"><canvas class="doll" width="216" height="250" role="img" aria-label="Your avatar rehearsing"></canvas></div>
   <div class="rehearsal-desk stationery">
     <div class="rehearsal-moves" role="group" aria-label="Movement">
-      <button data-move="ballet">Ballet arm rise</button><button data-move="dojang">Dojang kick</button>
+      <button data-move="ballet">Ballet arm rise</button><button data-move="dojang">Dojo kick</button>
     </div>
     <div class="rehearsal-transport"><button class="primary" id="play-move" disabled>Play</button>
       <input id="motion-position" type="range" min="0" max="1000" value="0" aria-label="Scrub movement" disabled></div>

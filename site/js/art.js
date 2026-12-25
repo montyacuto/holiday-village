@@ -1,13 +1,12 @@
 import { staticMotion } from "./rig.js?v=encore";
-import { drawRigged } from "./rig-figure.js?v=encore";
-import { buildings, normalizeLook } from "./rules.js?v=encore";
+import { drawRigged } from "./rig-figure.js?v=post";
+import { buildings, finishedVillage, normalizeLook } from "./rules.js?v=post";
 import { complexions, dyes, irises, drawHead } from "./portrait.js?v=shoulders";
 import { bareFoot } from "./figure.js?v=shoulders";
-import { clothes, accessoryPieces } from "./wardrobe.js?v=shoulders";
+import { clothes, accessoryPieces } from "./wardrobe.js?v=post";
 
 const directory = new URL("../assets/print/", import.meta.url);
 export const printURL = (key) => new URL(key + ".webp", directory).href;
-const facades = { shop: "atelier", studio: "conservatory", hall: "hall" };
 const swatches = {
   skin: complexions.map((c) => c[1]),
   eye: irises,
@@ -59,18 +58,29 @@ export function town(
   { playable = false, dressed = true, fullSize = playable } = {},
 ) {
   const count = buildings.length;
+  const hasLetter = finishedVillage({ rounds });
+  const rowCount = Math.ceil(count / 2);
   const stores = buildings
     .map((b, i) => {
-      const lit = !b.counts || Boolean(rounds[b.id]?.plays);
-      const pos = `--x:${(100 * (i + 0.5)) / count}%;--baseline:${[26, 28, 22][i % 3]}%;--pw:${Math.min(26, 85 / count)}%;--px:${i % 2 === 0 ? 29 : 72}%;--py:${45 + (count === 1 ? 0 : i / (count - 1)) * 39}%`;
-      const picture = `<img class="facade" src="${printURL(facades[b.facade])}" alt="" draggable="false">`;
+      const postOffice = b.id === "post-office";
+      const lit = postOffice
+        ? hasLetter
+        : !b.counts || Boolean(rounds[b.id]?.plays);
+      const locked = postOffice ? !hasLetter : !dressed && b.counts;
+      const row = Math.floor(i / 2);
+      // Follow the two banks of the winding path. Keep the right column
+      // uphill of the pond on both the map and the printed card.
+      const span = row / Math.max(1, rowCount - 1);
+      const portraitY = i % 2 ? 36 + 25 * span : 48 + 31 * span;
+      const pos = `--x:${(100 * (i + 0.5)) / count}%;--baseline:${[26, 37, 33, 40][i % 4]}%;--pw:${Math.min(26, 85 / count)}%;--px:${i % 2 === 0 ? 26 : 74}%;--py:${portraitY}%`;
+      const picture = `<img class="facade" src="${printURL(b.facade)}" alt="" draggable="false">`;
       if (!playable)
         return `<span class="town-building ${lit ? "lit" : ""}" style="${pos}">${picture}</span>`;
-      return `<button class="town-building map-door ${lit ? "lit" : ""}" data-door="${b.id}" style="${pos}" ${!dressed && b.counts ? "disabled" : ""}>${picture}<span class="door-sign">${b.name}${b.counts && lit ? " ✓" : ""}</span></button>`;
+      return `<button class="town-building map-door ${lit ? "lit" : ""}" data-door="${b.id}" style="${pos}" ${locked ? "disabled" : ""}>${picture}<span class="door-sign">${b.name}${b.counts && lit ? " ✓" : ""}</span></button>`;
     })
     .join("");
   const sky = fullSize ? scenery("valley") : '<span class="valley"></span>';
-  return `<span class="town" ${playable ? "" : 'role="img" aria-label="Three illustrated buildings in a snowy mountain village"'}>${sky}${stores}</span>`;
+  return `<span class="town" ${playable ? "" : 'role="img" aria-label="An illustrated village in the snowy mountains"'}>${sky}${stores}</span>`;
 }
 
 const bitmapCache = new Map();

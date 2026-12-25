@@ -160,12 +160,20 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await expect(page.locator("#clock")).toHaveText(remaining);
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await page.clock.fastForward(31000);
+  const note = page.locator(".letter-paper");
+  await expect(note).toContainText("For River,");
+  await expect(note).toContainText("Merry Christmas!");
+  await expect(
+    page.getByRole("button", { name: "Continue playing" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Results" }).click();
   await expect(
     page.getByRole("heading", { name: "Take a bow!" }),
   ).toBeVisible();
-  await expect(page.locator(".round-wish")).toContainText("Merry Christmas!");
-  await page.getByRole("button", { name: "Continue playing" }).click();
-  await expect(page.locator("#wish")).toBeVisible();
+  await expect(page.locator(".result-stats strong").first()).toHaveText("450");
+  await expect(page.getByText("Continue playing")).toHaveCount(0);
+  await page.getByRole("button", { name: "Return to the village" }).click();
+  await expect(page.getByRole("button", { name: "Post Office" })).toBeEnabled();
   await expect(page.locator("[data-door=dojang]")).not.toHaveClass(/lit/);
   await door(page, "dojang");
   await page.getByRole("button", { name: "Start training" }).click();
@@ -178,16 +186,17 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await page.mouse.up();
   await expect(page.locator("#points")).toHaveText("50");
   await page.clock.fastForward(31000);
-  await expect(page.locator(".round-wish")).toContainText("Merry Christmas!");
-  await page.getByRole("button", { name: "Continue playing" }).click();
-  await page.locator("#wish").click();
+  await expect(page.getByRole("heading", { name: "Time’s up!" })).toBeVisible();
+  await expect(page.getByText("Continue playing")).toHaveCount(0);
+  await expect(page.getByText("Merry Christmas!")).toHaveCount(0);
+  await page.getByRole("button", { name: "Return to the village" }).click();
+  await page.getByRole("button", { name: "Post Office" }).click();
+  await expect(page.locator("#results")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "For River," })).toBeVisible();
   await page.clock.resume();
   await page.reload();
   await openCard(page, "River");
-  await expect(
-    page.getByRole("button", { name: "Read your holiday wish" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Post Office" })).toBeEnabled();
   expect(faults).toEqual([]);
 });
 test("audio loads and begins on the dance button; mobile content fits", async ({
