@@ -93,7 +93,8 @@ export const clothes = {
       name: "Wide trousers",
       art: "trousers",
       trousers: {
-        width: 51.8,
+        waist: 68,
+        width: 50,
         cuff: 10.5,
       },
       color: "#747562",
@@ -123,7 +124,8 @@ export const clothes = {
       name: "Dobok trousers",
       art: "dobok-trousers",
       trousers: {
-        width: 44,
+        waist: 46,
+        width: 38,
         cuff: 8.5,
       },
       color: "#ded8c9",

@@ -1,9 +1,9 @@
-import { staticMotion } from "./rig.js?v=collection";
-import { drawRigged } from "./rig-figure.js?v=collection";
-import { buildings, normalizeLook } from "./rules.js?v=collection";
-import { complexions, dyes, irises, drawHead } from "./portrait.js?v=collection";
-import { bareFoot } from "./figure.js?v=collection";
-import { clothes, accessoryPieces } from "./wardrobe.js?v=collection";
+import { staticMotion } from "./rig.js?v=shoulders";
+import { drawRigged } from "./rig-figure.js?v=shoulders";
+import { buildings, normalizeLook } from "./rules.js?v=shoulders";
+import { complexions, dyes, irises, drawHead } from "./portrait.js?v=shoulders";
+import { bareFoot } from "./figure.js?v=shoulders";
+import { clothes, accessoryPieces } from "./wardrobe.js?v=shoulders";
 
 const directory = new URL("../assets/print/", import.meta.url);
 export const printURL = (key) => new URL(key + ".webp", directory).href;

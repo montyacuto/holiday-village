@@ -143,10 +143,10 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=collection"),
+        await import("./js/art.js?v=shoulders"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
-      { defaultLook } = await import("./js/rules.js?v=collection");
+      { defaultLook } = await import("./js/rules.js?v=shoulders");
     const issues = [];
     for (const [name, id] of [
       ["ballet", 0],
@@ -205,10 +205,10 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=collection"),
-      { sampleMotion, skeleton } = await import("./js/rig.js?v=collection"),
-      { clothes } = await import("./js/wardrobe.js?v=collection"),
-      { defaultLook } = await import("./js/rules.js?v=collection");
+        await import("./js/art.js?v=shoulders"),
+      { sampleMotion, skeleton } = await import("./js/rig.js?v=shoulders"),
+      { clothes } = await import("./js/wardrobe.js?v=shoulders"),
+      { defaultLook } = await import("./js/rules.js?v=shoulders");
     const canvas = document.createElement("canvas");
     canvas.style.width = "200px";
     document.body.append(canvas);
@@ -293,9 +293,9 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=collection"),
-      { skeleton, sampleMotion } = await import("./js/rig.js?v=collection"),
-      { defaultLook } = await import("./js/rules.js?v=collection");
+        await import("./js/art.js?v=shoulders"),
+      { skeleton, sampleMotion } = await import("./js/rig.js?v=shoulders"),
+      { defaultLook } = await import("./js/rules.js?v=shoulders");
     const pieces = [
       ["zipper-warmers"],
       ["zipper-warmers", "stud-cuff"],

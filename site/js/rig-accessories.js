@@ -1,5 +1,5 @@
-import { path, stamp } from "./figure.js?v=collection";
-import { drawHead } from "./portrait.js?v=collection";
+import { path, stamp } from "./figure.js?v=shoulders";
+import { drawHead } from "./portrait.js?v=shoulders";
 
 // Garments have a back and a front. These paths are in the original
 // fabric's coordinates (0–1) so the neck itself can hide the back edge.

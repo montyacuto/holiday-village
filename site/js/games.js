@@ -1,7 +1,7 @@
-import { motionPlayer } from "./rig.js?v=collection";
-import { avatar, prepareAvatar } from "./art.js?v=collection";
-import { balletHit, heldLongEnough, crossPad } from "./rules.js?v=collection";
-import { chart } from "./chart.js?v=collection";
+import { motionPlayer } from "./rig.js?v=shoulders";
+import { avatar, prepareAvatar } from "./art.js?v=shoulders";
+import { balletHit, heldLongEnough, crossPad } from "./rules.js?v=shoulders";
+import { chart } from "./chart.js?v=shoulders";
 
 const duration = 30;
 const arrows = { left: "←", right: "→", up: "↑", down: "↓" };

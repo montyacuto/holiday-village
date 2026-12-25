@@ -1,10 +1,10 @@
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=collection";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=shoulders";
 import {
   outfits,
   clothes,
   toggleAccessory,
   wearOutfit,
-} from "./wardrobe.js?v=collection";
+} from "./wardrobe.js?v=shoulders";
 import {
   KEY,
   buildings,
@@ -14,15 +14,15 @@ import {
   cleanName,
   finishRound,
   finishedVillage,
-} from "./rules.js?v=collection";
+} from "./rules.js?v=shoulders";
 import {
   town,
   avatar,
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=collection";
-import { playRound } from "./games.js?v=collection";
+} from "./art.js?v=shoulders";
+import { playRound } from "./games.js?v=shoulders";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),

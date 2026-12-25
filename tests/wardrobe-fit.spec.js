@@ -113,6 +113,163 @@ test("each standing shoulder is continuous from the sleeve or upper arm to the b
   expect(holes).toEqual([]);
 });
 
+test("bodice straps sit on both shoulders and rise with the arms", async ({
+  page,
+}) => {
+  const faults = await page.evaluate(async () => {
+    const { figure, index, delta, pixel, sampleMotion, skeleton, chestPoint } =
+      window.wardrobeProbe;
+    const result = [];
+    for (const art of ["fern-bodice", "gothic-bodice", "sugarplum-top"]) {
+      const top = index("top", art);
+      const light = await figure({ top, skin: 1 });
+      const dark = await figure({ top, skin: 4 });
+      for (const motion of [
+        sampleMotion("ballet", 0),
+        sampleMotion("ballet", 0.34),
+        sampleMotion("ballet", 0.63),
+        sampleMotion("dojang", 0.5),
+      ]) {
+        const a = light(motion),
+          b = dark(motion);
+        const { chest } = skeleton(motion);
+        for (const side of [-1, 1]) {
+          // Find the painted strap by excluding exposed skin, even when the
+          // raised arm sits directly behind the top of the strap.
+          const x = 80 + side * 12;
+          let edge = 61;
+          while (edge < 73) {
+            const p = chestPoint([x, edge], chest);
+            if (a.data[pixel(a, ...p) + 3] > 235 && delta(a, b, ...p) < 8)
+              break;
+            edge += 0.5;
+          }
+          const shoulder = 67 - motion.shoulderRise * 0.55;
+          if (Math.abs(edge - shoulder) > 1.5)
+            result.push([art, side, edge, shoulder]);
+          const cap = chestPoint(
+            [80 + side * 16.5, 72 - motion.shoulderRise],
+            chest,
+          );
+          if (delta(a, b, ...cap) < 30) result.push([art, side, "hidden arm"]);
+        }
+      }
+    }
+    return result;
+  });
+  expect(faults).toEqual([]);
+});
+
+test("the denim hem covers both sides of every waistband on a tucked top", async ({
+  page,
+}) => {
+  const faults = await page.evaluate(async () => {
+    const {
+      figure,
+      clothes,
+      index,
+      delta,
+      sampleMotion,
+      skeleton,
+      chestPoint,
+    } = window.wardrobeProbe;
+    const result = [];
+    const top = index("top", "sugarplum-top");
+    const worn = await Promise.all(
+      clothes.bottom.map((_, bottom) =>
+        figure({ top, bottom, accessories: ["patch-vest"] }),
+      ),
+    );
+    for (const motion of [
+      sampleMotion("ballet", 0),
+      sampleMotion("ballet", 0.63),
+      sampleMotion("dojang", 0.5),
+    ]) {
+      const frames = worn.map((draw) => draw(motion));
+      const { chest } = skeleton(motion);
+      for (const side of [-1, 1]) {
+        const hem = chestPoint([80 + side * 10, 110.5], chest);
+        for (const [i, frame] of frames.entries()) {
+          if (delta(frames[0], frame, ...hem) > 10)
+            result.push([clothes.bottom[i].art, side, "covered vest"]);
+        }
+      }
+      // Inside the opening, changing bottoms must still change the waistband.
+      if (
+        delta(
+          frames[index("bottom", "cargo-shorts")],
+          frames[index("bottom", "dobok-trousers")],
+          80,
+          112,
+        ) < 40
+      )
+        result.push("hidden waistband");
+    }
+    return result;
+  });
+  expect(faults).toEqual([]);
+});
+
+test("changing the shirt cannot expose its sleeves through either knit", async ({
+  page,
+}) => {
+  const faults = await page.evaluate(async () => {
+    const {
+      figure,
+      index,
+      pixel,
+      changed,
+      sampleMotion,
+      chestPoint,
+      skeleton,
+    } = window.wardrobeProbe;
+    const result = [];
+    for (const outer of ["bat-cardigan", "ribbon-bolero"]) {
+      const render = (art) =>
+        figure({ top: index("top", art), accessories: [outer] });
+      const base = await render("fern-bodice");
+      const tops = [
+        "wrap",
+        "amethyst-bodice",
+        "moth-tee",
+        "cotton-wrap",
+        "jacket",
+      ];
+      const shirts = await Promise.all(tops.map(render));
+      for (const pose of [
+        "stand",
+        sampleMotion("ballet", 0.34),
+        "dance",
+        "kick",
+      ]) {
+        const ref = base(pose);
+        for (const [i, draw] of shirts.entries()) {
+          const worn = draw(pose);
+          if (
+            changed(ref, worn, 37, 46, 55, 91) ||
+            changed(ref, worn, 105, 46, 123, 91)
+          )
+            result.push([outer, tops[i], "protruding sleeve"]);
+        }
+        if (outer === "bat-cardigan" && typeof pose === "object") {
+          for (const side of [-1, 1]) {
+            for (let d = 16; d <= 23; d += 0.5) {
+              const point = chestPoint(
+                [80 + side * d, 83],
+                skeleton(pose).chest,
+              );
+              if (ref.data[pixel(ref, ...point) + 3] < 220)
+                result.push([side, d, "open underarm"]);
+            }
+          }
+        }
+      }
+    }
+    return result;
+  });
+  expect(faults).toEqual([]);
+});
+
 test("neck accessories wrap around the neck while the back edge stays behind skin", async ({
   page,
 }) => {
