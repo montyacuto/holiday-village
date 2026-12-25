@@ -29,7 +29,7 @@ import {
   paintHairSample,
   paintFootSample,
 } from "./art.js?v=encore";
-import { playRound } from "./games.js?v=encore";
+import { playRound } from "./games.js?v=encore2";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),

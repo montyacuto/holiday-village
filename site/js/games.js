@@ -15,7 +15,7 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
       node.addEventListener(type, fn, { signal: abort.signal });
   const recording =
     id === "ballet" && !muted
-      ? new Audio(new URL(`../assets/${song.id}.mp3?v=encore`, import.meta.url))
+      ? new Audio(new URL(`../assets/${song.id}.mp3?v=encore2`, import.meta.url))
       : null;
   if (recording) root.append(recording);
   let audioClock = Boolean(recording),

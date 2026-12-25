@@ -157,8 +157,8 @@ def march():
     for t in (0, 8, 32, 40):
         for pos, key, dur in calls:
             v = 0.84 if pos < 2 else 1
-            if pos == 4 and t % 16:
-                key = 79
+            # The trumpets double both A-clarinet calls. The written
+            # A on the ledger line sounds F sharp in each repetition.
             p.note(t + pos, key, dur, "pipe", v)
             p.note(t + pos, 66 if pos == 4 else 67, dur, "horn", 0.47)
             p.note(t + pos, key + 12, dur, "chime", 0.27 * v)
@@ -186,7 +186,7 @@ def march():
         [57, 59, 60, 61, 62],
         [45, 44, 45, 47, 48, 49, 50, 48],
         [47, 46, 47, 48, 50, 51, 52, 50],
-        [48, 47, 43, 48, 50, 48, 47, 50],
+        [48, 47, 45, 48, 50, 48, 47, 50],
         [52, 55, 57, 58, 59],
     ]
     for i, keys in enumerate(answers):
