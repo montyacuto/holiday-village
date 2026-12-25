@@ -1,10 +1,11 @@
-import { outfits } from "./wardrobe.js";
-import { prepareAvatar } from "./art.js?v=rehearsal";
-import { clips, pilotOutfit, sampleMotion } from "./rig.js";
+import { outfits, clothes } from "./wardrobe.js?v=tailoring";
+import { normalizeLook } from "./rules.js?v=tailoring";
+import { prepareAvatar } from "./art.js?v=tailoring";
+import { clips, sampleMotion } from "./rig.js?v=tailoring";
 
 export const rehearsalMarkup = `<section class="module rehearsal room-ballet">
   <header class="rehearsal-heading"><button class="back" id="leave-rehearsal"></button><h1>Dress rehearsal</h1></header>
-  <div class="rehearsal-stage"><canvas class="doll" width="160" height="250" role="img" aria-label="Your avatar rehearsing"></canvas></div>
+  <div class="rehearsal-stage"><canvas class="doll" width="216" height="250" role="img" aria-label="Your avatar rehearsing"></canvas></div>
   <div class="rehearsal-desk">
     <div class="rehearsal-moves" role="group" aria-label="Movement">
       <button data-move="ballet">Ballet arm rise</button><button data-move="dojang">Dojang kick</button>
@@ -68,11 +69,11 @@ export function runRehearsal(root, appearance, initial) {
       b.setAttribute("aria-pressed", String(b.dataset.move === name)),
     );
     const outfit = outfits[name === "ballet" ? 0 : 2];
-    canvas.setAttribute("aria-label", outfit.name + " movement preview");
-    const look =
-      pilotOutfit(appearance) === name
-        ? appearance
-        : { ...appearance, ...outfit.pieces };
+    const look = appearance ?? { ...normalizeLook(), ...outfit.pieces };
+    const label = appearance
+      ? clothes.top[look.top].name + " and " + clothes.bottom[look.bottom].name
+      : outfit.name;
+    canvas.setAttribute("aria-label", label + " movement preview");
     const prepared = await prepareAvatar(canvas, look);
     if (!prepared || generation !== version) return;
     figure = prepared;

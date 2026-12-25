@@ -65,7 +65,7 @@ test("the envelope reveals a folded card that expands into the playable viewport
   await page.getByRole("button", { name: "Wardrobe", exact: true }).click();
   await fillsScreen(page, ".wardrobe");
   await expect(page.locator(".doll")).toHaveAttribute("data-painted", "true");
-  await page.getByRole("button", { name: "Accessory", exact: true }).click();
+  await page.getByRole("button", { name: "Accessories", exact: true }).click();
   await page.getByRole("button", { name: "Star clips" }).click();
   await page.getByRole("button", { name: "Enter the village" }).click();
   await page.setViewportSize({ width: 844, height: 390 });

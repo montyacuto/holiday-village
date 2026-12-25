@@ -1,7 +1,7 @@
-import { pilotOutfit, motionPlayer } from "./rig.js";
-import { avatar, prepareAvatar } from "./art.js?v=rehearsal";
-import { balletHit, heldLongEnough, crossPad } from "./rules.js?v=rehearsal";
-import { chart } from "./chart.js";
+import { motionPlayer } from "./rig.js?v=tailoring";
+import { avatar, prepareAvatar } from "./art.js?v=tailoring";
+import { balletHit, heldLongEnough, crossPad } from "./rules.js?v=tailoring";
+import { chart } from "./chart.js?v=tailoring";
 
 const duration = 30;
 const arrows = { left: "←", right: "→", up: "↑", down: "↓" };
@@ -59,10 +59,9 @@ export function playRound(root, id, look, muted, onFinish, onLeave) {
     feedback.textContent = text;
     feedbackUntil = now + 0.65;
   }
-  const motion =
-    pilotOutfit(look) && !matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? motionPlayer(id)
-      : null;
+  const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? motionPlayer(id)
+    : null;
   let figure,
     wasMoving = false;
   if (motion)

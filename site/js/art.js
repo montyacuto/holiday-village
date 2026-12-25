@@ -1,9 +1,9 @@
-import { pilotOutfit, staticMotion } from "./rig.js";
-import { drawRigged } from "./rig-figure.js";
-import { buildings } from "./rules.js?v=rehearsal";
-import { complexions, dyes, irises, drawHead } from "./portrait.js";
-import { drawFigure, bareFoot } from "./figure.js?v=rehearsal";
-import { clothes } from "./wardrobe.js";
+import { staticMotion } from "./rig.js?v=tailoring";
+import { drawRigged } from "./rig-figure.js?v=tailoring";
+import { buildings, normalizeLook } from "./rules.js?v=tailoring";
+import { complexions, dyes, irises, drawHead } from "./portrait.js?v=tailoring";
+import { bareFoot } from "./figure.js?v=tailoring";
+import { clothes, accessoryPieces } from "./wardrobe.js?v=tailoring";
 
 const directory = new URL("../assets/print/", import.meta.url);
 export const printURL = (key) => new URL(key + ".webp", directory).href;
@@ -19,8 +19,9 @@ export function choicePicture(field, index) {
   if (field === "hair")
     return `<canvas aria-hidden="true" class="style-sample" data-hair="${index}" width="132" height="108"></canvas>`;
   if (field === "outfits")
-    return `<canvas aria-hidden="true" class="outfit-sample" width="160" height="250" data-outfit="${index}"></canvas>`;
-  const key = clothes[field]?.[index]?.art;
+    return `<canvas aria-hidden="true" class="outfit-sample" width="216" height="250" data-outfit="${index}"></canvas>`;
+  const piece = clothes[field]?.[index];
+  const key = piece?.thumbnail || piece?.art;
   if (field === "feet" && !key)
     return '<canvas aria-hidden="true" class="foot-sample" width="96" height="64"></canvas>';
   return key
@@ -69,6 +70,10 @@ export function paintFootSample(canvas, skinIndex) {
   c.lineJoin = "round";
   bareFoot(c, complexions[skinIndex]);
 }
+// Add a constant side margin on both sides so wide shoes stay inside the
+// frame during a kick without panning the planted foot.
+export const frameWidth = 216,
+  frameInset = 28;
 const revisions = new WeakMap();
 export async function paintHairSample(canvas, look) {
   const wig = await bitmap("wig-" + look.hair);
@@ -80,28 +85,39 @@ export async function paintHairSample(canvas, look) {
   drawHead(c, look, wig);
 }
 export async function prepareAvatar(canvas, look) {
-  look = { ...look };
+  look = normalizeLook(look);
   const revision = (revisions.get(canvas) || 0) + 1;
   revisions.set(canvas, revision);
-  const [wig, shirt, bottom, foot, accessory] = await Promise.all(
+  const top = clothes.top[look.top],
+    pieces = accessoryPieces(look.accessories);
+  const [wig, shirt, sleeve, bottom, foot, ...accessories] = await Promise.all(
     [
       "wig-" + look.hair,
-      clothes.top[look.top].art,
+      top.art,
+      top.sleeve,
       clothes.bottom[look.bottom].art,
       clothes.feet[look.feet].art,
-      clothes.accessory[look.accessory].art,
+      ...pieces.map((piece) => piece.art),
     ].map(bitmap),
   );
   if (!canvas.isConnected || revisions.get(canvas) !== revision) return;
-  const images = { wig, shirt, bottom, foot, accessory },
-    pilot = pilotOutfit(look);
+  const images = {
+    wig,
+    shirt,
+    sleeve,
+    bottom,
+    foot,
+    ornaments: Object.fromEntries(
+      pieces.map((piece, i) => [piece.slot, { piece, image: accessories[i] }]),
+    ),
+  };
   const c = canvas.getContext("2d");
   function resize() {
     const w = Math.max(
         1,
         Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)),
       ),
-      h = Math.round((w * 250) / 160);
+      h = Math.round((w * 250) / frameWidth);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
   }
@@ -110,19 +126,17 @@ export async function prepareAvatar(canvas, look) {
     if (revisions.get(canvas) !== revision) return;
     c.resetTransform();
     c.clearRect(0, 0, canvas.width, canvas.height);
-    c.scale(canvas.width / 160, canvas.height / 250);
+    c.scale(canvas.width / frameWidth, canvas.height / 250);
+    c.translate(frameInset, 0);
     c.lineJoin = "round";
     c.lineCap = "round";
-    if (pilot)
-      drawRigged(
-        c,
-        look,
-        pilot,
-        typeof pose === "string" ? staticMotion(pose) : pose,
-        images,
-        portrait,
-      );
-    else drawFigure(c, look, pose, images, portrait);
+    drawRigged(
+      c,
+      look,
+      typeof pose === "string" ? staticMotion(pose) : pose,
+      images,
+      portrait,
+    );
     canvas.dataset.painted = "true";
   }
   return { draw, resize };

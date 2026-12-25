@@ -1,4 +1,4 @@
-import { clothes } from "./wardrobe.js";
+import { clothes, wearAccessories } from "./wardrobe.js?v=tailoring";
 export const KEY = "winterpost:holiday-village:v1";
 export const buildings = [
   {
@@ -52,24 +52,32 @@ export const defaultLook = {
   top: 0,
   bottom: 0,
   feet: 0,
-  accessory: 0,
+  accessories: [],
 };
 export function normalizeLook(look = {}) {
   const defaults = { ...defaultLook, hairColor: look?.hair === 2 ? 1 : 0 };
-  return Object.fromEntries(
-    Object.entries(closet).map(([key, choices]) => {
-      const value = look?.[key];
-      return [
-        key,
-        Number.isInteger(value) && value >= 0 && value < choices.length
-          ? value
-          : defaults[key],
-      ];
-    }),
+  const normalized = Object.fromEntries(
+    Object.entries(closet)
+      .filter(([key]) => key !== "accessory")
+      .map(([key, choices]) => {
+        const value = look?.[key];
+        return [
+          key,
+          Number.isInteger(value) && value >= 0 && value < choices.length
+            ? value
+            : defaults[key],
+        ];
+      }),
   );
+  const legacy = clothes.accessory[look?.accessory]?.art;
+  normalized.accessories = wearAccessories(
+    [],
+    Array.isArray(look?.accessories) ? look.accessories : [legacy],
+  );
+  return normalized;
 }
 export function newRecipient(name, id) {
-  return { id, name, look: { ...defaultLook }, dressed: false, rounds: {} };
+  return { id, name, look: normalizeLook(), dressed: false, rounds: {} };
 }
 export function cleanName(value) {
   return value.trim().slice(0, 40);

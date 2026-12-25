@@ -114,3 +114,40 @@ test("repeated hits blend from the current pose and a held ballet cue sustains i
   dance.trigger(0, 1.4);
   assert.deepEqual(dance.value(0.85), dance.value(1.35));
 });
+
+test("worn accessories migrate once, share compatible spots, and stay independent", async () => {
+  const { wearOutfit, toggleAccessory, outfits } =
+    await import("../site/js/wardrobe.js");
+  const old = normalizeLook({ top: 7, accessory: 4 });
+  assert.deepEqual(old.accessories, ["tiara"]);
+  assert.deepEqual(
+    normalizeLook({ accessory: 4, accessories: [] }).accessories,
+    [],
+  );
+  assert.deepEqual(
+    normalizeLook({
+      accessories: [
+        "bad",
+        "clips",
+        "moon-bow",
+        "wire-glasses",
+        "wire-glasses",
+        null,
+      ],
+    }).accessories,
+    ["moon-bow", "wire-glasses"],
+  );
+  const dressed = wearOutfit(old, outfits[5]);
+  assert.deepEqual(dressed.accessories, ["tiara", "stud-cuff", "satin-rose"]);
+  const withBeads = toggleAccessory(dressed.accessories, "friendship-beads");
+  assert.ok(
+    withBeads.includes("stud-cuff") && withBeads.includes("friendship-beads"),
+  );
+  assert.deepEqual(toggleAccessory(withBeads, "tiara"), [
+    "stud-cuff",
+    "satin-rose",
+    "friendship-beads",
+  ]);
+  assert.deepEqual(toggleAccessory(withBeads, null), []);
+  assert.deepEqual(old.accessories, ["tiara"]);
+});

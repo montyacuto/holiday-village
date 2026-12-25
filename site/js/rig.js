@@ -1,5 +1,3 @@
-import { clothes } from "./wardrobe.js";
-
 // Angles are local to their parent. Zero points down; positive opens the arm outward.
 const rest = {
   shoulder: 18,
@@ -98,6 +96,13 @@ export const clips = {
         [0, 0],
         [0.26, 14],
         [0.7, 14],
+        [1, 0],
+      ],
+      skirt: [
+        [0, 0],
+        [0.31, -4],
+        [0.5, -9],
+        [0.71, -5],
         [1, 0],
       ],
       thigh: [
@@ -223,13 +228,6 @@ export function skeleton(m) {
     head: m.head * radians,
     skirt: m.skirt * radians,
   };
-}
-export function pilotOutfit(look) {
-  const top = clothes.top[look.top].art,
-    bottom = clothes.bottom[look.bottom].art;
-  if (top === "frost-bodice" && bottom === "frost-skirt") return "ballet";
-  if (top === "dobok" && bottom === "dobok-trousers") return "dojang";
-  return null;
 }
 // A second hit starts from the currently displayed joint angles. Pad combos
 // from the same swipe share one motion. Game time also freezes during pause.

@@ -1,76 +1,55 @@
 // Recipient profiles store positions in these lists. Append new pieces after the old ones.
 export const clothes = {
   top: [
-    {
-      name: "Ballet wrap",
-      art: "wrap",
-      height: 60,
-      seam: 0.265,
-      underarm: 0.42,
-      cuff: [0.109, 0.4],
-      color: "#ae7070",
-    },
-    {
-      name: "Striped knit",
-      art: "knit",
-      height: 52,
-      seam: 0.245,
-      underarm: 0.51,
-      cuff: [0.105, 0.47],
-      color: "#314139",
-    },
-    {
-      name: "Dojang jacket",
-      art: "jacket",
-      height: 57,
-      seam: 0.29,
-      underarm: 0.505,
-      cuff: [0.115, 0.51],
-      color: "#e7d8bc",
-    },
-    {
-      name: "Star tee",
-      art: "tee",
-      height: 52,
-      seam: 0.235,
-      underarm: 0.64,
-      cuff: [0.11, 0.59],
-      color: "#403d40",
-    },
+    { name: "Ballet wrap", art: "wrap", height: 59, color: "#b77d77" },
+    { name: "Striped knit", art: "knit", height: 51, color: "#3f5145" },
+    { name: "Dojang jacket", art: "jacket", height: 59, color: "#eadcc7" },
+    { name: "Star tee", art: "tee", height: 53, color: "#39363c" },
     {
       name: "Frost bodice",
       art: "frost-bodice",
-      height: 49,
-      seam: 0.25,
-      underarm: 0.41,
-      sleeveEnd: 0.545,
-      cuff: [0.11, 0.36],
-      color: "#427b85",
+      height: 50.5,
+      color: "#487781",
+      tucked: true,
     },
     {
       name: "Amethyst bodice",
       art: "amethyst-bodice",
       height: 51,
-      seam: 0.25,
-      underarm: 0.41,
-      cuff: [0.12, 0.34],
       color: "#745287",
+      tucked: true,
     },
-    {
-      name: "Moth tee",
-      art: "moth-tee",
-      height: 52,
-      seam: 0.225,
-      underarm: 0.61,
-      cuff: [0.12, 0.54],
-      color: "#39323c",
-    },
+    { name: "Moth tee", art: "moth-tee", height: 53, color: "#38313b" },
     {
       name: "Dobok top",
-      art: "dobok",
-      height: 64,
-      color: "#eae3d3",
-      longSleeves: true,
+      art: "cotton-wrap",
+      thumbnail: "uniform-top",
+      sleeve: "cotton-sleeve",
+      height: 65,
+      width: 48,
+      color: "#e9dfce",
+    },
+    {
+      name: "Fern velvet bodice",
+      art: "fern-bodice",
+      height: 51,
+      width: 40,
+      color: "#354d39",
+      tucked: true,
+    },
+    {
+      name: "Parade vest",
+      art: "parade-vest",
+      height: 55,
+      width: 39,
+      color: "#39374b",
+    },
+    {
+      name: "Berry waistcoat",
+      art: "berry-vest",
+      height: 54,
+      width: 40,
+      color: "#78394e",
     },
   ],
   bottom: [
@@ -93,10 +72,6 @@ export const clothes = {
       art: "trousers",
       trousers: {
         width: 51.8,
-        hip: [36, 147],
-        rise: [28, 155],
-        knee: [14, 91, 95, 170],
-        hem: [0, 90, 95, 185],
         cuff: 10.5,
       },
       color: "#747562",
@@ -127,13 +102,30 @@ export const clothes = {
       art: "dobok-trousers",
       trousers: {
         width: 44,
-        hip: [20, 165],
-        rise: [14, 170],
-        knee: [9, 86, 98, 177],
-        hem: [1, 84, 99, 184],
         cuff: 8.5,
       },
       color: "#ded8c9",
+    },
+    {
+      name: "Fern chiffon skirt",
+      art: "fern-skirt",
+      width: 65,
+      height: 48,
+      color: "#425744",
+    },
+    {
+      name: "Parade pleats",
+      art: "parade-skirt",
+      width: 57,
+      height: 42,
+      color: "#343449",
+    },
+    {
+      name: "Berry cord skirt",
+      art: "berry-skirt",
+      width: 58,
+      height: 49,
+      color: "#743d50",
     },
   ],
   feet: [
@@ -159,33 +151,114 @@ export const clothes = {
     {
       name: "Star clips",
       art: "clips",
-      onHair: true,
+      slot: "pin",
       fit: [69.5, 36.8, 9, 6.5],
     },
-    { name: "Scarf", art: "scarf", fit: [81, 81, 24, 34] },
-    { name: "Silver chain", art: "chain", fit: [84, 121, 24, 12] },
+    { name: "Scarf", art: "scarf", slot: "neck", fit: [81, 80, 24, 34] },
+    {
+      name: "Silver chain",
+      art: "chain",
+      slot: "hip",
+      fit: [84, 116.5, 24, 12],
+    },
     {
       name: "Amethyst tiara",
       art: "tiara",
-      onHair: true,
-      fit: [80, 27.9, 27.5, 13.4],
+      slot: "crown",
+      fit: [80, 28.3, 27.5, 13.4],
+    },
+    { name: "Moon bow", art: "moon-bow", slot: "pin", fit: [68.5, 34, 13, 10] },
+    {
+      name: "Fern headband",
+      art: "fern-band",
+      slot: "crown",
+      fit: [80, 34, 29, 20],
     },
     {
-      name: "Moon bow",
-      art: "moon-bow",
-      onHair: true,
-      fit: [68.5, 34, 13, 10],
+      name: "Snowflake barrette",
+      art: "snow-pin",
+      slot: "pin",
+      fit: [69, 36, 10, 7],
+    },
+    {
+      name: "Satin rose",
+      art: "satin-rose",
+      slot: "pin",
+      fit: [91.5, 34, 11, 10],
+    },
+    {
+      name: "Round glasses",
+      art: "wire-glasses",
+      slot: "eyes",
+      fit: [80, 46, 26, 10.4],
+    },
+    {
+      name: "Starlight pendant",
+      art: "star-pendant",
+      slot: "neck",
+      fit: [80, 74.1, 16, 20],
+    },
+    {
+      name: "Amethyst brooch",
+      art: "gem-brooch",
+      slot: "lapel",
+      fit: [88, 79, 7, 8],
+    },
+    {
+      name: "Studded cuff",
+      art: "stud-cuff",
+      slot: "rightWrist",
+      fit: [0, -1.3, 7.2, 5.1],
+    },
+    {
+      name: "Friendship beads",
+      art: "friendship-beads",
+      slot: "leftWrist",
+      fit: [0, -1, 7, 4.2],
+    },
+    {
+      name: "Velvet heart purse",
+      art: "heart-purse",
+      slot: "hip",
+      fit: [91.5, 118.5, 13.5, 15.5],
     },
   ],
 };
 
-// A complete outfit writes the same four slots as picking pieces individually.
-function outfit(name, top, bottom, feet, accessory) {
-  const pieces = {};
-  for (const [slot, art] of Object.entries({ top, bottom, feet, accessory })) {
-    pieces[slot] = clothes[slot].findIndex((piece) => piece.art === art);
+const ornaments = new Map(
+  clothes.accessory.slice(1).map((piece) => [piece.art, piece]),
+);
+
+// Worn items use stable art IDs. Only pieces that occupy the same spot displace each other.
+export function wearAccessories(current, additions) {
+  const slots = new Map();
+  for (const art of [...current, ...additions]) {
+    const piece = ornaments.get(art);
+    if (piece) slots.set(piece.slot, art);
   }
+  return [...slots.values()];
+}
+export function accessoryPieces(ids) {
+  return ids.map((id) => ornaments.get(id)).filter(Boolean);
+}
+export function toggleAccessory(current, art) {
+  if (!art) return [];
+  return current.includes(art)
+    ? current.filter((id) => id !== art)
+    : wearAccessories(current, [art]);
+}
+function outfit(name, top, bottom, feet, ...accessories) {
+  const pieces = { accessories };
+  for (const [slot, art] of Object.entries({ top, bottom, feet }))
+    pieces[slot] = clothes[slot].findIndex((piece) => piece.art === art);
   return { name, pieces };
+}
+export function wearOutfit(look, { pieces }) {
+  return {
+    ...look,
+    ...pieces,
+    accessories: wearAccessories(look.accessories, pieces.accessories),
+  };
 }
 export const outfits = [
   outfit(
@@ -196,6 +269,30 @@ export const outfits = [
     "clips",
   ),
   outfit("Winter princess", "amethyst-bodice", "court-skirt", "flats", "tiara"),
-  outfit("Taekwondo uniform", "dobok", "dobok-trousers", null, null),
+  outfit("Taekwondo uniform", "cotton-wrap", "dobok-trousers", null),
   outfit("Midnight punk", "moth-tee", "tartan-pleats", "mary-jane", "moon-bow"),
+  outfit(
+    "Winter fern",
+    "fern-bodice",
+    "fern-skirt",
+    "flats",
+    "fern-band",
+    "star-pendant",
+  ),
+  outfit(
+    "Midnight parade",
+    "parade-vest",
+    "parade-skirt",
+    "boots",
+    "stud-cuff",
+    "satin-rose",
+  ),
+  outfit(
+    "Berry corduroy",
+    "berry-vest",
+    "berry-skirt",
+    "mary-jane",
+    "wire-glasses",
+    "heart-purse",
+  ),
 ];
