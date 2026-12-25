@@ -244,8 +244,17 @@ h2 {
 .entry .primary span {
   margin-left: 8px;
 }
+#app:is([data-scene="envelope"], [data-scene="greeting"]) {
+  display: grid;
+  width: 100%;
+  padding: 12px 15px;
+  min-height: calc(100svh - 80px);
+  overflow: clip;
+}
 .letter-view,
 .card-view {
+  grid-area: 1 / 1;
+  width: 100%;
   text-align: center;
   margin: auto;
   max-width: 650px;
@@ -259,24 +268,16 @@ h2 {
   font-size: clamp(35px, 5vw, 62px);
 }
 .envelope {
-  width: min(97%, 465px);
+  width: min(97%, 465px, calc(92svh - 80px));
   aspect-ratio: 1.62;
-  isolation: isolate;
-  display: block;
   position: relative;
-  background: transparent;
-  border: 0;
-  padding: 0;
   margin: 52px auto 0;
-  perspective: 850px;
-}
-.envelope > span {
-  position: absolute;
-  display: block;
 }
 .env-back,
 .env-pocket,
-.env-flap {
+.env-flap,
+.env-open {
+  position: absolute;
   inset: 0;
   border: 1px solid #a38765;
   border-radius: 3px;
@@ -285,16 +286,19 @@ h2 {
   background: #bba47c;
   box-shadow: 3px 4px #b8ae94;
 }
-.env-insert {
-  inset: 5% 5% 2%;
-  background: #fbf0d4 url("./assets/print/sprig.webp") center 16%/42% auto
-    no-repeat;
-  border: 1px solid #b49c73;
-  color: var(--red);
-  font: italic 25px var(--serif);
-  padding-top: 29%;
+.env-open {
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  z-index: 4;
+}
+.env-open span {
+  position: absolute;
 }
 .env-pocket {
+  z-index: 2;
   background:
     linear-gradient(33deg, #e9d2a5 49.5%, transparent 50%) left/51% 100%
       no-repeat,
@@ -304,6 +308,7 @@ h2 {
   clip-path: polygon(0 0, 50% 63%, 100% 0, 100% 100%, 0 100%);
 }
 .env-flap {
+  z-index: 3;
   background: #f9e9c7;
   clip-path: polygon(0 0, 100% 0, 50% 64%);
   transform-origin: top;
@@ -320,9 +325,10 @@ h2 {
   transform: rotate(4deg);
 }
 .address {
-  inset: 15% 12% auto;
+  inset: 15% 19% auto;
   font: italic clamp(27px, 5vw, 45px)/1.08 var(--serif);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .address small {
   display: block;
@@ -341,48 +347,60 @@ h2 {
   color: var(--gold);
   font-size: 24px;
 }
-.opened .env-flap {
-  transform: rotateX(165deg);
-  transition: transform 0.42s;
+.medium-name .address {
+  font-size: min(5vw, 24px, 4.4svh);
 }
-.opened .env-insert {
-  transform: translateY(-37%);
-  transition: transform 0.4s 0.27s;
+.long-name .address {
+  font-size: min(4vw, 20px, 3.6svh);
 }
-.opened .seal,
-.opened .address,
-.opened .postage {
-  opacity: 0;
-  transition: opacity 0.18s;
-}
-.card-view {
-  perspective: 1200px;
+#app[data-scene="envelope"] .card-view:not(.revealing) {
+  visibility: hidden;
 }
 .folded-card {
   position: relative;
   display: block;
-  margin: 4px auto 0;
-  width: min(88%, 410px);
+  margin: 0 auto;
+  width: min(88%, 410px, calc(90svh - 138px));
   aspect-ratio: 4/4.35;
   background: #f0dab5;
   padding: 0;
   border: 1px solid #a88d69;
   border-radius: 3px;
   box-shadow: 3px 5px #bbaf95;
-  perspective: 1100px;
+  z-index: 1;
 }
 .card-cover,
+.card-front,
+.card-reverse,
 .card-inside {
   display: block;
   position: absolute;
   inset: 0;
+}
+.card-front,
+.card-reverse,
+.card-inside {
   padding: 12px;
   background: var(--paper);
   border: 1px solid #bc9d78;
 }
+.card-inside,
+.card-reverse {
+  background: var(--paper) url("./assets/print/sprig.webp") center/36% auto
+    no-repeat;
+  outline: 1px solid #d3b785;
+  outline-offset: -9px;
+}
 .card-cover {
+  z-index: 2;
   transform-origin: left;
-  backface-visibility: hidden;
+}
+.card-reverse {
+  transform: scaleX(-1);
+  opacity: 0;
+}
+.card-front {
+  container-type: inline-size;
 }
 .cover-art {
   position: relative;
@@ -392,11 +410,18 @@ h2 {
 }
 .card-lettering {
   display: block;
-  font: clamp(26px, 4vw, 40px)/1.04 var(--serif);
+  font: 9.3cqw/1.04 var(--serif);
   letter-spacing: -0.045em;
   color: var(--red);
   padding: 10px 4px 4px;
   overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.medium-name .card-lettering {
+  font-size: 7cqw;
+}
+.long-name .card-lettering {
+  font-size: 5.7cqw;
 }
 .card-lettering em {
   color: var(--ink);
@@ -406,9 +431,13 @@ h2 {
   inset: 12px;
   display: block;
 }
-.unfolding .card-cover {
-  transform: rotateY(-146deg);
-  transition: transform 0.61s cubic-bezier(0.35, 0.04, 0.35, 1);
+.inner-picture .town {
+  visibility: hidden;
+  position: fixed;
+  height: 100dvh;
+}
+.unfolding .inner-picture .town {
+  visibility: visible;
 }
 .town {
   position: absolute;
@@ -548,8 +577,95 @@ h2 {
   margin: 0;
   overflow: hidden;
 }
-.village-page {
-  transform-origin: top left;
+.arrival {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: #713e3b;
+  font: italic clamp(21px, 3vw, 34px) var(--serif);
+  background: radial-gradient(ellipse at 50% 44%, #fff9e9 10%, #f5e7d0 88%);
+}
+.snow-star {
+  font-size: 48px;
+  line-height: 1;
+}
+.arrival:has(.pirouette) {
+  grid-template-columns: 100%;
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    #fff9e8 10%,
+    #f8e2cd 54%,
+    #dc9c91 112%
+  );
+  color: #66344a;
+}
+.arrival:has(.pirouette)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 28% 15% at 50% 78%, #fff8dd50, transparent),
+    linear-gradient(90deg, #f0c7ae80, transparent 8% 92%, #f0c7ae80);
+}
+.arrival:has(.pirouette)::before {
+  content: "";
+  position: absolute;
+  inset: max(12px, 2vmin);
+  top: calc(var(--safe-top) + 56px);
+  border: 1px solid #ac70407d;
+  outline: 1px solid #ac70404a;
+  outline-offset: 4px;
+  border-radius: 50% 50% 24px 24px / 32% 32% 24px 24px;
+  background: url("./assets/print/snowflake.webp") center 9% / min(13vmin, 68px)
+    auto no-repeat;
+  opacity: 0.6;
+}
+.pirouette {
+  position: relative;
+  width: 100%;
+  height: min(47dvh, 76vw, 436px);
+  margin-top: 10dvh;
+}
+.pirouette + span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.pirouette + span::before,
+.pirouette + span::after {
+  content: "";
+  width: 10vw;
+  border-top: 1px solid #ac704086;
+}
+@media (max-height: 540px) {
+  .arrival:has(.pirouette)::before {
+    top: 50px;
+    background: none;
+  }
+  .arrival:has(.pirouette) {
+    gap: 6px;
+  }
+}
+.backdrop,
+.backdrop img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.backdrop {
+  z-index: -1;
+}
+.town .backdrop {
+  z-index: 0;
 }
 .map-picture {
   position: absolute;
@@ -595,6 +711,7 @@ h2 {
   margin: 0;
 }
 .module {
+  isolation: isolate;
   padding: calc(var(--safe-top) + 52px) clamp(16px, 4vw, 65px)
     var(--safe-bottom);
 }
@@ -765,17 +882,15 @@ h2 {
   border: 1px solid #b19e85;
 }
 .room-ballet {
-  --room: url("./assets/print/ballet-room.webp");
   --floor: #e2b786;
 }
 .room-dojang {
-  --room: url("./assets/print/dojang-room.webp");
   --floor: #93aa8b;
 }
 .game-module,
 .play-module,
 .result {
-  background: var(--floor) var(--room) center center/cover no-repeat;
+  background: var(--floor);
 }
 .game-module::before,
 .play-module::before,
@@ -793,9 +908,9 @@ h2 {
   );
   z-index: 0;
 }
-.game-module > *:not(.intro-stage),
-.play-module > *:not(.arena),
-.result > * {
+.game-module > *:not(.intro-stage, .backdrop),
+.play-module > *:not(.arena, .backdrop),
+.result > :not(.backdrop) {
   position: relative;
 }
 .game-module {
@@ -1207,6 +1322,41 @@ dialog::backdrop {
   }
 }
 @media (max-height: 540px) and (orientation: landscape) {
+  body:is([data-scene="envelope"], [data-scene="greeting"]) .mast {
+    min-height: 54px;
+    padding: 6px 0;
+  }
+  #app:is([data-scene="envelope"], [data-scene="greeting"]) {
+    padding: 8px;
+    min-height: calc(100svh - 56px);
+  }
+  .letter-view h1 {
+    font-size: 26px;
+  }
+  .envelope {
+    margin-top: 14px;
+  }
+  .address {
+    font-size: min(8svh, 32px);
+    inset-block-start: 12%;
+  }
+  .address small {
+    font-size: 4svh;
+  }
+  .postage {
+    width: 8svh;
+    height: 9svh;
+    font-size: 5svh;
+  }
+  .seal {
+    width: 9svh;
+    height: 9svh;
+    line-height: 8svh;
+    font-size: 5svh;
+  }
+  .letter-view > p {
+    margin-top: 10px;
+  }
   .immersed .mast {
     inset: 5px 8px auto;
   }
@@ -1311,7 +1461,7 @@ dialog::backdrop {
     font-size: 13px;
   }
   .folded-card {
-    width: min(50%, 285px);
+    width: min(50%, 285px, calc(90svh - 96px));
   }
   .card-view > p {
     margin-top: 8px;
@@ -1323,25 +1473,6 @@ dialog::backdrop {
   *:after {
     animation: none !important;
     transition: none !important;
-  }
-}
-@media (max-aspect-ratio: 4/5) {
-  .room-ballet {
-    --room: url("./assets/print/ballet-room-tall.webp");
-  }
-  .room-dojang {
-    --room: url("./assets/print/dojang-room-tall.webp");
-  }
-  .inner-picture .valley,
-  .map-picture .valley {
-    background-image: url("./assets/print/valley-tall.webp");
-  }
-  .inner-picture .town-building,
-  .map-picture .town-building {
-    left: var(--px);
-    bottom: calc(100% - var(--py));
-    height: 24%;
-    width: 40%;
   }
 }
 
@@ -1419,10 +1550,9 @@ dialog::backdrop {
 }
 @media (max-width: 700px) and (orientation: portrait) {
   .wardrobe .tabs {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(
-        0,
-        0.96fr
-      ) minmax(0, 0.85fr) minmax(0, 1.18fr);
+    grid-template-columns:
+      minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 0.96fr)
+      minmax(0, 0.85fr) minmax(0, 1.18fr);
   }
   .tabs [data-field="outfits"] {
     padding-inline: 0;
@@ -1452,7 +1582,7 @@ dialog::backdrop {
   grid-template-rows: auto minmax(0, 1fr) auto;
   justify-items: center;
   gap: 6px;
-  background: var(--floor) var(--room) center/cover;
+  background: var(--floor);
 }
 .rehearsal-heading {
   justify-self: start;

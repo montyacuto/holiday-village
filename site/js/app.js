@@ -1,4 +1,10 @@
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=shoulders";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=pirouette";
+import {
+  openLetter,
+  unfoldCard,
+  showMapLabels,
+  enterBuilding,
+} from "./transitions.js?v=pirouette";
 import {
   outfits,
   clothes,
@@ -17,12 +23,13 @@ import {
 } from "./rules.js?v=shoulders";
 import {
   town,
+  scenery,
   avatar,
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=shoulders";
-import { playRound } from "./games.js?v=shoulders";
+} from "./art.js?v=pirouette";
+import { playRound } from "./games.js?v=pirouette";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -39,8 +46,7 @@ for (const recipient of saved.people)
   recipient.look = normalizeLook(recipient.look);
 let person = saved.people.find((p) => p.id === saved.active),
   stopRound,
-  resizeArt,
-  animationTimer;
+  resizeArt;
 const escape = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -61,14 +67,16 @@ function save() {
 function page(html, scene) {
   stopRound?.();
   stopRound = null;
-  clearTimeout(animationTimer);
   resizeArt?.disconnect();
   resizeArt = null;
+  app.innerHTML = html;
+  setScene(scene);
+}
+function setScene(scene) {
   const immersed = !["entry", "envelope", "greeting"].includes(scene);
   document.body.classList.toggle("immersed", immersed);
   document.body.dataset.scene = scene;
   app.dataset.scene = scene;
-  app.innerHTML = html;
   menu.hidden = !person;
   app.focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -76,7 +84,7 @@ function page(html, scene) {
 function art(selector, draw) {
   resizeArt?.disconnect();
   const canvas = app.querySelector(selector);
-  draw(canvas);
+  const painted = draw(canvas);
   let width = canvas.clientWidth;
   resizeArt = new ResizeObserver(() => {
     if (width === canvas.clientWidth) return;
@@ -86,6 +94,7 @@ function art(selector, draw) {
     });
   });
   resizeArt.observe(canvas);
+  return painted;
 }
 function bind(selector, click) {
   app.querySelector(selector)?.addEventListener("click", click);
@@ -124,40 +133,54 @@ function entry() {
     envelope();
   };
 }
-const reducedMotion = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
 function envelope() {
+  const length = person.name.length;
+  const size = length > 24 ? "long-name" : length > 12 ? "medium-name" : "";
   page(
-    `<section class="letter-view"><h1>Your holiday post</h1><button class="envelope" aria-label="Open envelope for ${name()}"><span class="env-back"></span><span class="env-insert" aria-hidden="true">Happy holidays</span><span class="env-pocket"></span><span class="env-flap"></span><span class="postage" aria-hidden="true">✦</span><span class="address"><small>For</small>${name()}</span><span class="seal" aria-hidden="true">✶</span></button><p>Tap the envelope to open</p></section>`,
+    `<section class="letter-view ${size}">
+      <h1>Your holiday post</h1>
+      <div class="envelope">
+        <span class="env-back"></span><span class="env-flap"></span>
+        <span class="env-pocket"></span>
+        <button class="env-open" aria-label="Open envelope for ${name()}">
+          <span class="postage">✦</span><span class="address"><small>For</small>${name()}</span><span class="seal">✶</span>
+        </button>
+      </div>
+      <p>Tap the envelope to open</p>
+    </section>
+    <section class="card-view ${size}" inert>
+      <button class="folded-card" aria-label="Open holiday card">
+        <span class="card-inside" aria-hidden="true"><span class="inner-picture">${town(person.rounds, { fullSize: true })}</span></span>
+        <span class="card-cover">
+          <span class="card-front"><span class="cover-art">${town(person.rounds)}</span><span class="card-lettering">Happy holidays,<br><em>${name()}!</em></span></span>
+          <span class="card-reverse"></span>
+        </span>
+      </button>
+      <p>Tap the card to open</p>
+    </section>`,
     "envelope",
   );
-  bind(".envelope", (e) => {
-    e.currentTarget.disabled = true;
-    e.currentTarget.classList.add("opened");
-    if (reducedMotion()) greeting();
-    else animationTimer = setTimeout(greeting, 740);
+  const letter = app.querySelector(".letter-view");
+  const card = app.querySelector(".card-view");
+  bind(".env-open", async () => {
+    if (letter.inert) return;
+    letter.inert = true;
+    await openLetter(letter, card);
+    if (!letter.isConnected) return;
+    letter.remove();
+    card.inert = false;
+    setScene("greeting");
+  });
+  bind(".folded-card", async () => {
+    if (card.inert) return;
+    card.inert = true;
+    await unfoldCard(card);
+    if (!card.isConnected) return;
+    map();
+    showMapLabels(app);
   });
 }
-function greeting() {
-  page(
-    `<section class="card-view"><button class="folded-card" aria-label="Open holiday card"><span class="card-inside" aria-hidden="true"><span class="inner-picture">${town(person.rounds)}</span></span><span class="card-cover"><span class="cover-art">${town(person.rounds)}</span><span class="card-lettering">Happy holidays,<br><em>${name()}!</em></span></span></button><p>Tap the card to open</p></section>`,
-    "greeting",
-  );
-  bind(".folded-card", (e) => {
-    const card = e.currentTarget;
-    card.disabled = true;
-    card.classList.add("unfolding");
-    const enterTown = () =>
-      map(
-        reducedMotion()
-          ? null
-          : card.querySelector(".inner-picture").getBoundingClientRect(),
-      );
-    if (reducedMotion()) enterTown();
-    else animationTimer = setTimeout(enterTown, 620);
-  });
-}
-function map(sourceRect = null) {
+function map() {
   const completed = buildings.filter(
     (b) => b.counts && person.rounds[b.id],
   ).length;
@@ -166,43 +189,15 @@ function map(sourceRect = null) {
     "map",
   );
   const view = app.querySelector(".village-page");
-  if (sourceRect instanceof DOMRect && sourceRect.width && !reducedMotion()) {
-    // Match the illustration inside the physical card, then enlarge it to the viewport.
-    const dest = view.getBoundingClientRect();
-    const inset = [
-      sourceRect.top - dest.top,
-      dest.right - sourceRect.right,
-      dest.bottom - sourceRect.bottom,
-      sourceRect.left - dest.left,
-    ]
-      .map((n) => n + "px")
-      .join(" ");
-    view.animate(
-      [
-        { inset, borderRadius: "5px" },
-        { inset: "0px", borderRadius: "0" },
-      ],
-      { duration: 730, easing: "cubic-bezier(.22,.76,.22,1)" },
-    );
-    for (const el of view.querySelectorAll(".map-title,.map-foot,.door-sign"))
-      el.animate(
-        [
-          { opacity: 0, offset: 0 },
-          { opacity: 0, offset: 0.48 },
-          { opacity: 1 },
-        ],
-        { duration: 780 },
-      );
+  for (const door of view.querySelectorAll("[data-door]")) {
+    door.onclick = () => {
+      if (view.inert) return;
+      view.inert = true;
+      const id = door.dataset.door;
+      const painted = id === "wardrobe" ? wardrobe() : gameIntro(id);
+      enterBuilding(app, view, door, painted);
+    };
   }
-  app
-    .querySelectorAll("[data-door]")
-    .forEach(
-      (b) =>
-        (b.onclick = () =>
-          b.dataset.door === "wardrobe"
-            ? wardrobe()
-            : gameIntro(b.dataset.door)),
-    );
   bind("#wish", finale);
 }
 const labels = {
@@ -336,7 +331,7 @@ function wardrobe(initialLook = person.look, field = "top") {
       "Wardrobe",
     ),
   );
-  art(".doll", draw);
+  const painted = art(".doll", draw);
   choices();
   bind("#wear", () => {
     person.look = draft;
@@ -345,6 +340,7 @@ function wardrobe(initialLook = person.look, field = "top") {
     map();
   });
   bind("#back", map);
+  return painted;
 }
 function rehearsal(look, move, onLeave, label) {
   page(rehearsalMarkup, "rehearsal");
@@ -372,10 +368,10 @@ function gameIntro(id) {
   const g = studio[id],
     stats = person.rounds[id];
   page(
-    `<section class="module game-module room-${id}">${backButton()}<p class="rubric">${g.kicker}</p><h1>${g.title}</h1><div class="intro-stage ${id}"><canvas width="216" height="250" class="doll" aria-label="Your avatar ready to play" role="img"></canvas></div><div class="game-brief"><p>${g.instruction}</p><div class="brief-actions"><button class="primary" id="start">${g.start}</button>${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}</div><small>30 seconds${stats ? " · Personal best " + stats.best : ""}</small></div></section>`,
+    `<section class="module game-module room-${id}">${scenery(id + "-room")}${backButton()}<p class="rubric">${g.kicker}</p><h1>${g.title}</h1><div class="intro-stage ${id}"><canvas width="216" height="250" class="doll" aria-label="Your avatar ready to play" role="img"></canvas></div><div class="game-brief"><p>${g.instruction}</p><div class="brief-actions"><button class="primary" id="start">${g.start}</button>${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}</div><small>30 seconds${stats ? " · Personal best " + stats.best : ""}</small></div></section>`,
     "game-intro",
   );
-  art(".doll", (c) =>
+  const painted = art(".doll", (c) =>
     avatar(c, person.look, id === "ballet" ? "dance" : "kick"),
   );
   bind("#back", map);
@@ -391,11 +387,12 @@ function gameIntro(id) {
     };
   }
   bind("#start", () => game(id));
+  return painted;
 }
 function game(id) {
   const g = studio[id];
   page(
-    `<section class="module play-module room-${id}"><div class="game-top"><h1>${g.title}</h1><button id="pause" class="secondary">Pause</button></div><div class="scorebar"><span><b id="points">0</b> points</span><span id="clock">30s</span></div><div id="arena" class="arena ${id}" aria-label="${g.title} play area"><canvas width="216" height="250" class="doll" role="img" aria-label="Your avatar"></canvas><div id="targets"></div><output id="feedback"></output></div>${id === "ballet" ? '<div class="lane" aria-hidden="true"><div class="strike-line"></div><div id="cues"></div></div><button class="dance-key" id="dance-key">Tap / hold</button>' : '<p class="play-hint">Follow the arrows with your finger.</p>'}<div class="pause-panel" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button id="leave" class="text-button">Leave round</button></div></section>`,
+    `<section class="module play-module room-${id}">${scenery(id + "-room")}<div class="game-top"><h1>${g.title}</h1><button id="pause" class="secondary">Pause</button></div><div class="scorebar"><span><b id="points">0</b> points</span><span id="clock">30s</span></div><div id="arena" class="arena ${id}" aria-label="${g.title} play area"><canvas width="216" height="250" class="doll" role="img" aria-label="Your avatar"></canvas><div id="targets"></div><output id="feedback"></output></div>${id === "ballet" ? '<div class="lane" aria-hidden="true"><div class="strike-line"></div><div id="cues"></div></div><button class="dance-key" id="dance-key">Tap / hold</button>' : '<p class="play-hint">Follow the arrows with your finger.</p>'}<div class="pause-panel" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button id="leave" class="text-button">Leave round</button></div></section>`,
     "round",
   );
   stopRound = playRound(
@@ -414,7 +411,7 @@ function game(id) {
 }
 function result(id, score, unlocked) {
   page(
-    `<section class="module result room-${id}"><p class="rubric">${studio[id].title}</p><h1>${id === "ballet" ? "Take a bow." : "Nice round."}</h1><div class="result-doll"><canvas width="216" height="250" class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div><div class="result-stats"><div><strong>${score}</strong><span>Round score</span></div><div><strong>${person.rounds[id].best}</strong><span>Personal best</span></div></div><button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button><button class="text-button" id="again">Play again</button></section>`,
+    `<section class="module result room-${id}">${scenery(id + "-room")}<p class="rubric">${studio[id].title}</p><h1>${id === "ballet" ? "Take a bow." : "Nice round."}</h1><div class="result-doll"><canvas width="216" height="250" class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div><div class="result-stats"><div><strong>${score}</strong><span>Round score</span></div><div><strong>${person.rounds[id].best}</strong><span>Personal best</span></div></div><button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button><button class="text-button" id="again">Play again</button></section>`,
     "result",
   );
   art(".doll", (c) => avatar(c, person.look, id === "ballet" ? "bow" : "kick"));

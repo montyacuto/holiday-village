@@ -1,6 +1,6 @@
 import { outfits, clothes } from "./wardrobe.js?v=shoulders";
 import { normalizeLook } from "./rules.js?v=shoulders";
-import { prepareAvatar } from "./art.js?v=shoulders";
+import { prepareAvatar, scenery, waitForArt } from "./art.js?v=pirouette";
 import { clips, sampleMotion } from "./rig.js?v=shoulders";
 
 export const rehearsalMarkup = `<section class="module rehearsal room-ballet">
@@ -63,8 +63,9 @@ export function runRehearsal(root, appearance, initial) {
     progress = 0;
     figure = null;
     play.disabled = position.disabled = true;
-    stage.classList.toggle("room-ballet", name === "ballet");
-    stage.classList.toggle("room-dojang", name === "dojang");
+    // Keep the previous set in place while the next one is decoded.
+    stage.insertAdjacentHTML("afterbegin", scenery(name + "-room"));
+    const backdrop = stage.firstElementChild;
     buttons.forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.move === name)),
     );
@@ -74,8 +75,19 @@ export function runRehearsal(root, appearance, initial) {
       ? clothes.top[look.top].name + " and " + clothes.bottom[look.bottom].name
       : outfit.name;
     canvas.setAttribute("aria-label", label + " movement preview");
-    const prepared = await prepareAvatar(canvas, look);
-    if (!prepared || generation !== version) return;
+    const [prepared] = await Promise.all([
+      prepareAvatar(canvas, look),
+      waitForArt(backdrop),
+    ]);
+    if (!prepared || generation !== version) {
+      backdrop.remove();
+      return;
+    }
+    stage.querySelectorAll(".backdrop").forEach((el) => {
+      if (el !== backdrop) el.remove();
+    });
+    stage.classList.toggle("room-ballet", name === "ballet");
+    stage.classList.toggle("room-dojang", name === "dojang");
     figure = prepared;
     play.disabled = position.disabled = false;
     stop();

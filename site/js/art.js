@@ -29,8 +29,35 @@ export function choicePicture(field, index) {
     : '<i class="empty-choice" aria-hidden="true">–</i>';
 }
 
+// The browser selects the same print for the transition and the full scene.
+export function scenery(key) {
+  return `<picture class="backdrop" aria-hidden="true"><source media="(max-aspect-ratio: 4/5)" srcset="${printURL(key + "-tall")}"><img alt="" src="${printURL(key)}" draggable="false"></picture>`;
+}
+
+// An unavailable decoration shouldn't strand the recipient behind a loading screen.
+export async function waitForArt(root, painting) {
+  const images = [...root.querySelectorAll("img")];
+  let timer;
+  try {
+    await Promise.race([
+      Promise.all([
+        painting,
+        ...images.map((image) => image.decode().catch(() => {})),
+      ]),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, 5000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // The card and the interactive map share all scenery, including saved window lights.
-export function town(rounds = {}, { playable = false, dressed = true } = {}) {
+export function town(
+  rounds = {},
+  { playable = false, dressed = true, fullSize = playable } = {},
+) {
   const count = buildings.length;
   const stores = buildings
     .map((b, i) => {
@@ -42,7 +69,8 @@ export function town(rounds = {}, { playable = false, dressed = true } = {}) {
       return `<button class="town-building map-door ${lit ? "lit" : ""}" data-door="${b.id}" style="${pos}" ${!dressed && b.counts ? "disabled" : ""}>${picture}<span class="door-sign">${b.name}${b.counts && lit ? " ✓" : ""}</span></button>`;
     })
     .join("");
-  return `<span class="town" ${playable ? "" : 'role="img" aria-label="Three illustrated buildings in a snowy mountain village"'}><span class="valley"></span>${stores}</span>`;
+  const sky = fullSize ? scenery("valley") : '<span class="valley"></span>';
+  return `<span class="town" ${playable ? "" : 'role="img" aria-label="Three illustrated buildings in a snowy mountain village"'}>${sky}${stores}</span>`;
 }
 
 const bitmapCache = new Map();
@@ -51,7 +79,12 @@ function bitmap(key) {
   if (!bitmapCache.has(key)) {
     const image = new Image();
     const ready = new Promise((resolve) => {
-      image.onload = () => resolve(image);
+      // WebKit can signal load before a shared thumbnail is ready to draw.
+      // Wait before caching any masks made from the print.
+      image.onload = async () => {
+        await image.decode().catch(() => {});
+        resolve(image);
+      };
       image.onerror = () => {
         bitmapCache.delete(key);
         resolve(null);

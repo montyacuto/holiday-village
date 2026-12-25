@@ -1,5 +1,5 @@
 import { motionPlayer } from "./rig.js?v=shoulders";
-import { avatar, prepareAvatar } from "./art.js?v=shoulders";
+import { avatar, prepareAvatar } from "./art.js?v=pirouette";
 import { balletHit, heldLongEnough, crossPad } from "./rules.js?v=shoulders";
 import { chart } from "./chart.js?v=shoulders";
 
