@@ -1,4 +1,9 @@
-import { buildings, cleanName, normalizeLook } from "./rules.js?v=encore";
+import {
+  buildings,
+  cleanName,
+  defaultLook,
+  normalizeLook,
+} from "./rules.js?v=glint";
 
 const count = (value) => Number.isSafeInteger(value) && value >= 0;
 
@@ -38,11 +43,24 @@ export function restoreProfiles(value) {
     if (!name || !id || ids.has(id)) continue;
     ids.add(id);
     const rounds = restoreRounds(entry.rounds);
+    const dressed = entry.dressed === true || Object.keys(rounds).length > 0;
+    const look = normalizeLook(entry.look);
+    // Naming a recipient persisted the former Honey default even before
+    // their first Wardrobe visit. Keep all deliberately saved skin tones.
+    if (
+      !dressed &&
+      look.skin === 0 &&
+      !look.accessories.length &&
+      ["eye", "hairColor", "hair", "top", "bottom", "feet"].every(
+        (key) => look[key] === defaultLook[key],
+      )
+    )
+      look.skin = defaultLook.skin;
     people.push({
       id,
       name,
-      look: normalizeLook(entry.look),
-      dressed: entry.dressed === true || Object.keys(rounds).length > 0,
+      look,
+      dressed,
       rounds,
     });
   }

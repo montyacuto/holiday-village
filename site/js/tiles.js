@@ -1,9 +1,59 @@
-import { balletHit, hitWindow, heldLongEnough } from "./rules.js?v=encore";
+import { balletHit, hitWindow, heldLongEnough } from "./rules.js?v=glint";
 
 const keys = ["d", "f", "j", "k"];
 const lead = 1.55;
+// One reusable ornament per lane. Drive the expansion from the song clock
+// so a pause freezes it with the ribbon, with no extra timers or frame loop.
+function noteLight(lane, reduced) {
+  const light = document.createElement("span");
+  light.className = "note-light";
+  light.setAttribute("aria-hidden", "true");
+  light.hidden = true;
+  light.innerHTML = `<svg viewBox="-50 -50 100 100" fill="currentColor">
+    <g class="rays">
+      <circle r="29" stroke="currentColor" fill="none" stroke-width="1.8"/>
+      <path d="M-30 -32 Q-29 -24 -23 -23 Q-29 -22 -30 -14 Q-31 -22 -37 -23 Q-31 -24 -30 -32
+               M19 -44 Q20 -34 27 -33 Q20 -32 19 -23 Q18 -32 11 -33 Q18 -34 19 -44
+               M38 3 Q39 11 45 12 Q39 13 38 21 Q37 13 31 12 Q37 11 38 3
+               M-34 11 Q-33 18 -28 19 Q-33 20 -34 27 Q-35 20 -40 19 Q-35 18 -34 11"/>
+      <circle cx="-7" cy="-40" r="2.2"/><circle cx="35" cy="-15" r="2"/>
+      <circle cx="-43" cy="-4" r="1.8"/><circle cx="19" cy="31" r="1.8"/>
+    </g>
+    <path fill="white" d="M0 -23 Q2 -3 19 0 Q2 2 0 23 Q-2 2 -19 0 Q-2 -3 0 -23"/>
+  </svg>`;
+  lane.append(light);
+  let start;
+  function update(now) {
+    if (light.hidden) return;
+    const age = now - start;
+    const progress = Math.min(1, Math.max(0, age / 0.42));
+    const holding = lane.classList.contains("holding");
+    if (!holding && progress === 1) {
+      light.hidden = true;
+      return;
+    }
+    if (reduced) return;
+    const spread = 1 - (1 - progress) ** 3;
+    const glow = holding
+      ? 0.85 + 0.15 * Math.cos(age * 12)
+      : Math.min(1, (1 - progress) * 1.65);
+    light.style.setProperty("--spread", 0.35 + 0.75 * spread);
+    light.style.opacity = glow;
+  }
+  return {
+    update,
+    flash(now) {
+      start = now;
+      light.hidden = false;
+      update(now);
+    },
+    clear() {
+      light.hidden = true;
+    },
+  };
+}
 export function tiles(
-  { targets, listen, time, enabled, speak, dance, add, miss },
+  { targets, listen, time, enabled, speak, dance, add, miss, reduced },
   chart,
 ) {
   const lanes = keys.map((key, i) => {
@@ -18,6 +68,7 @@ export function tiles(
     targets.append(node);
     return node;
   });
+  const lights = lanes.map((lane) => noteLight(lane, reduced));
   let held = null,
     height = targets.clientHeight;
   const resize = new ResizeObserver(() => (height = targets.clientHeight));
@@ -59,6 +110,7 @@ export function tiles(
       cue.node.hidden = true;
       add(score, score === 100 ? "On beat!" : "Nice!", now);
     }
+    lights[lane].flash(now);
   }
   function release(source, cancelled = false) {
     if (!held || source !== held.source || !enabled()) return;
@@ -67,9 +119,11 @@ export function tiles(
     held = null;
     lanes[cue.lane].classList.remove("holding");
     cue.node.hidden = true;
-    if (!cancelled && heldLongEnough(cue, now))
+    if (!cancelled && heldLongEnough(cue, now)) {
+      lights[cue.lane].flash(now);
       add(score + 50, "Held it!", now, false);
-    else {
+    } else {
+      lights[cue.lane].clear();
       miss();
       speak("A little longer", now);
     }
@@ -115,6 +169,7 @@ export function tiles(
           if (now > held.regrabUntil) release(null, true);
         } else if (now >= held.cue.at + held.cue.hold) release(held.source);
       }
+      for (const light of lights) light.update(now);
       for (const cue of cues) {
         if (cue.used && held?.cue !== cue) continue;
         const delta = cue.at - now;

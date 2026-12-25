@@ -1,5 +1,5 @@
 import { clothes } from "./wardrobe.js?v=encore";
-import { complexions, drawBackHair } from "./portrait.js?v=encore";
+import { complexions, drawBackHair } from "./portrait.js?v=glint";
 import { path, stamp, shoe, footBase } from "./figure.js?v=encore";
 import { skeleton } from "./rig.js?v=leap";
 import {
@@ -9,7 +9,7 @@ import {
   drawHipAccessories,
   drawForearmAccessories,
   drawLegAccessories,
-} from "./rig-accessories.js?v=encore";
+} from "./rig-accessories.js?v=glint";
 
 // Fit lines are registered to each print in a 200 × 200 square. The sleeve
 // edge ends outside the cuff so a bow, peplum or shirt hem stays on the torso.

@@ -1468,6 +1468,34 @@ h2 {
 .lane:active {
   background: linear-gradient(transparent, #fff1b64a);
 }
+.note-light {
+  --spread: 0.84;
+  --glow: #ffac3f;
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  top: 80%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  max-width: clamp(52px, 11dvh, 106px);
+  aspect-ratio: 1;
+  color: #ffe3a1;
+  background: radial-gradient(closest-side, #fffbdc 2%, #ffbd5270 37%, transparent);
+}
+.holding .note-light {
+  --glow: #ff7992;
+  color: #ffe2eb;
+  background: radial-gradient(closest-side, #fff5e7, #ff86a599 35%, transparent);
+}
+.note-light svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 3px var(--glow));
+}
+.note-light .rays {
+  transform: scale(var(--spread));
+}
 .keycap {
   display: grid;
   position: absolute;

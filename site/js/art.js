@@ -1,6 +1,6 @@
 import { staticMotion } from "./rig.js?v=leap";
-import { drawRigged } from "./rig-figure.js?v=encore";
-import { buildings, normalizeLook } from "./rules.js?v=encore";
+import { drawRigged } from "./rig-figure.js?v=glint";
+import { buildings, normalizeLook } from "./rules.js?v=glint";
 import {
   complexions,
   dyes,
@@ -8,7 +8,7 @@ import {
   fitHairSample,
   drawBackHair,
   drawHead,
-} from "./portrait.js?v=encore";
+} from "./portrait.js?v=glint";
 import { bareFoot } from "./figure.js?v=encore";
 import { clothes, accessoryPieces } from "./wardrobe.js?v=encore";
 

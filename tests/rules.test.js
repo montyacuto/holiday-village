@@ -97,6 +97,22 @@ test("song records are separate from legacy scores and other recipients", () => 
   assert.deepEqual(b.rounds, {});
 });
 
+test("Porcelain starts new and unstarted cards without recoloring saved looks", () => {
+  const people = ["New", "Unopened", "Worn", "Played", "Older"].map((name) =>
+    newRecipient(name, name),
+  );
+  for (const p of people.slice(1)) p.look.skin = 0;
+  people[2].dressed = true;
+  people[3].rounds = { ballet: { plays: 1, best: 0 } };
+  delete people[4].dressed;
+  people[4].look.hair = 2;
+  const saved = restoreProfiles({ people });
+  assert.deepEqual(
+    saved.people.map((p) => closet.skin[p.look.skin]),
+    ["Porcelain", "Porcelain", "Honey", "Honey", "Honey"],
+  );
+  assert.deepEqual(restoreProfiles(saved), saved);
+});
 test("legacy looks acquire independent color choices", () => {
   assert.deepEqual(normalizeLook(null), defaultLook);
   assert.deepEqual(normalizeLook({ hair: 2, feet: 2 }), {

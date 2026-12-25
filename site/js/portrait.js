@@ -30,20 +30,35 @@ export const dyes = [
 // Print bounds in face coordinates. Long silhouettes continue *behind* the
 // ears, neck and moving shoulders. Their front fringe stops at the jaw.
 const registration = [
-  [-4.44, 4.7, 106.67, 89.64],
+  [-5.5, 4, 106.67, 88.8],
   [6.98, -9.26, 81.95, 100.54],
   [5.9, 3.71, 84, 82.67],
-  [-11, -0.25, 120, 93],
-  [2, 0, 94, 139],
-  [1, 1, 93, 94],
-  [10, 2, 90, 135],
-  [6, 1, 88, 112],
-  [10, 1, 80, 140],
-  [-21, 1, 142, 146],
-  [-6, -15, 112, 103],
-  [-8, -10, 92, 94],
-  [-18, -7, 142, 120],
+  [-11.5, -0.25, 120, 93],
+  [-0.5, -1, 98, 132],
+  [-2, 0, 94, 91],
+  [10.5, 2, 92, 135],
+  [2.5, 0, 94, 102],
+  [8.5, 1, 83, 138],
+  [-22, 1, 142, 146],
+  [-6, -15, 112, 95],
+  [-8, -9, 92, 86],
+  [-25, -7, 147, 107],
 ];
+// Follow each fringe from left to right above the eyes. The two side
+// curves determine which locks pass over the ears or tuck behind them.
+const hairlines = {
+  1: "M-50 95 H28 V41 Q50 11 72 41 V95 H150",
+  4: "M-50 90 H25 C30 75 23 47 25 38 Q50 42 75 38 C77 47 70 75 75 90 H150",
+  5: "M-50 75 H12 C21 50 36 36 43 24 H59 C76 38 73 52 88 72 H150",
+  6: "M-50 70 H11 C23 50 32 22 50 22 C68 22 77 50 89 70 H150",
+  7: "M-50 72 H10 C20 54 27 33 44 26 H56 C73 33 80 54 90 72 H150",
+  8: "M-50 72 H10 C19 55 28 36 38 29 H62 C72 36 81 55 90 72 H150",
+  9: "M-50 90 H28 C32 65 11 48 39 31 H61 C89 48 68 65 72 90 H150",
+  10: "M-50 72 H13 Q25 61 26 35 Q50 60 74 35 Q75 61 87 72 H150",
+  11: "M-50 72 H12 Q19 48 44 32 Q72 12 82 60 L92 72 H150",
+  12: "M-50 85 H16 Q24 73 25 34 Q50 61 75 34 Q76 73 84 85 H150",
+};
+const fronts = [];
 // Fit the complete silhouette in the 66 by 54 hairstyle thumbnail.
 export function fitHairSample(c, hair) {
   const [, y, width, height] = registration[hair];
@@ -117,16 +132,15 @@ export function drawHead(c, look, wig, beforeHair, plainBun = false) {
   }
   c.save();
   faceSpace(c);
-  c.lineCap = "round";
-  c.lineJoin = "round";
   // A small underlayer closes the seam where the painted fringe meets the ears.
   path(
     "M20 55 Q16 15 48 12 Q81 10 81 51 L76 68 Q69 76 52 77 Q28 77 20 65Z",
     mid,
   );
-  const face = c.createRadialGradient(46, 48, 8, 49, 49, 39);
-  face.addColorStop(0, light);
-  face.addColorStop(0.66, skin);
+  const face = c.createLinearGradient(21, 54, 76, 64);
+  face.addColorStop(0, skin);
+  face.addColorStop(0.43, light);
+  face.addColorStop(0.88, skin);
   face.addColorStop(1, shadow);
   for (const x of [23, 77]) {
     oval(x, 58, 5.7, 7.7, shadow);
@@ -139,74 +153,53 @@ export function drawHead(c, look, wig, beforeHair, plainBun = false) {
     );
   }
   path(
-    "M22 51 C21 24 34 14 49 14 C68 14 79 27 78 50 Q78 67 68 75 C61 81 54 85 50 85 Q44 85 32 75 Q22 66 22 51Z",
+    "M22 51 Q20 23 39 18 Q63 8 74 32 Q81 47 76 62 Q73 74 58 82 Q51 87 46 85 Q31 79 25 68 Q22 62 22 51Z",
     face,
-    "#623c34",
-    1.22,
+    "#54372e",
+    1.45,
   );
-  const ink = "#3b2731";
   for (const x of [36, 64]) {
     c.save();
     c.translate(x, 54);
-    const flip = x === 36 ? 1 : -1;
-    c.scale(flip, 1);
-    // Glazed irises and a wash of cheek colour, like the painted cloth.
-    const blush = c.createRadialGradient(-3, 9, 0, -3, 9, 9);
-    blush.addColorStop(0, "#e254535c");
-    blush.addColorStop(1, "#e5656200");
-    oval(-3, 9, 9, 7, blush);
-    for (const [u, v] of [
-      [-6, 8],
-      [-3, 9.2],
-      [0, 8.4],
-    ])
-      oval(u, v, 0.73, 0.62, shadow);
-    path("M-10 -10 Q-5 -16 6 -12 Q8 -10 5 -10 Q-3 -13 -10 -10Z", root);
-    const eye = "M-8 -.6 C-6 -7 5 -8 8 0 Q6.4 5.7 .2 5.7 Q-6 5.7 -8 -.6Z";
-    path(eye, "#fff6e8", shadow, 0.58);
+    if (x > 50) c.scale(-1, 1);
+    const eye =
+      "M-8 -1.5 Q-2 -8 6.4 -2.1 Q8 -.3 8 .5 Q3 6.4 -4 3.7 Q-7 2.4 -8 -1.5Z";
+    path(eye, "#fff4dc");
     c.save();
     c.clip(new Path2D(eye));
-    const iris = c.createLinearGradient(0, -5, 0, 5);
-    iris.addColorStop(0, ink);
-    iris.addColorStop(0.62, irises[look.eye]);
-    iris.addColorStop(1, irises[look.eye]);
-    oval(0.25, -0.3, 5.25, 6.3, ink);
-    oval(0.25, 0, 4.53, 5.4, iris);
-    oval(0.25, -0.68, 2.59, 3.86, "#291f2c");
-    path("M-2 3.1 Q-.4 4.1 1.6 3.6", null, "#ffeba07d", 0.84);
-    oval(-1.4 * flip, -2.26, 1.45, 1.42, "#fffcf4");
-    oval(2.3 * flip, 1.6, 0.69, 0.69, "#fff8ee");
+    oval(0.2, -0.15, 4.6, 5.3, "#3c3531");
+    oval(0.2, -0.15, 3.9, 4.6, irises[look.eye]);
+    oval(0.25, -0.7, 1.9, 3, "#292830");
+    oval(-1.2, -1.9, 0.98, 1, "#fff8e9");
     c.restore();
-    path(
-      "M-11 -4 Q-8 -2.9 -6 -4.5 C-1 -8 6 -5.9 8.4 .6 Q2 -8.3 -7 -.2 Q-8.7 .8 -11 -4Z",
-      ink,
-    );
-    path("M-7 -2.5 Q-9 -4 -9.1 -5.6 M-5 -4 Q-6.5 -5 -6.4 -6.7", null, ink, 1);
+    path("M-9 -3 Q-6 -1 -5.5 -2.5 Q1 -7.3 7 -1.8", null, "#49342f", 1.8);
+    path("M-7.4 -10.2 Q-1 -14.4 6 -10.5", null, root, 2.4);
     c.restore();
   }
-  path("M49.7 58 Q49.3 61 47.6 63 Q48 64.5 51.9 64", null, shadow, 1.25);
-  oval(50, 62.1, 1.45, 0.86, light);
+  path("M49 57 Q50 61 47.4 65 Q49 66.8 52 65.7", null, shadow, 1.4);
   path(
-    "M41 70 Q46 71 50 70 Q54 71 59 70 Q50 82 41 70Z",
-    look.skin === 4 ? "#a34950" : "#ca6263",
+    "M41 72 Q45 71.8 48 71 Q50 72 52 71 Q55 71.8 59.1 71 Q53 78.8 47 75.6Z",
+    "#ac6257",
   );
-  path("M42 70 Q50 72.3 58 70 Q50 76.4 42 70Z", "#ffede0");
-  path("M40.8 69.7 Q49.8 74 59.2 69.7", null, "#79393b", 1.15);
-  path("M47.9 74.5 Q50 75.3 52 74.4", null, "#ffd6bf", 0.7);
+  path("M41.3 72 Q50 74.9 59 71", null, "#74483f", 1.1);
+  path(
+    "M32 64 l2 -.6 M35 65 l1 -.4 M64 65 l1 -.4 M67 63 l1 -.4",
+    null,
+    shadow,
+    0.9,
+  );
+  // Fill the small transparent gap inside the coil above the left brow.
+  if (look.hair === 3) oval(37, 35, 3.7, 4.5, mid);
   c.restore();
   // The temples of glasses and pierced ears sit below the painted locks.
   beforeHair?.();
   if (wig) {
     c.save();
     faceSpace(c);
-    if (look.hair >= 4) {
-      // The front locks skim the cheek on loose styles. Tied styles are
-      // tucked behind the ear, exposing the studs and the ends of glasses.
-      const loose = [4, 5, 9, 12].includes(look.hair);
-      const edge = loose
-        ? "M-40 -40 H140 V86 H77 Q71 66 74 44 Q70 43 63 43 Q50 50 37 43 Q30 43 26 44 Q29 66 23 86 H-40Z"
-        : "M-40 -40 H140 V65 H86 Q79 52 74 46 Q50 52 26 46 Q21 52 14 65 H-40Z";
-      c.clip(new Path2D(edge));
+    const edge = hairlines[look.hair];
+    if (edge) {
+      fronts[look.hair] ??= new Path2D(edge + " V-40 H-50Z");
+      c.clip(fronts[look.hair]);
     }
     c.drawImage(coloredHair(wig, look.hairColor), ...registration[look.hair]);
     if (look.hair === 1 && !plainBun) {

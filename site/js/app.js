@@ -1,12 +1,12 @@
 import { songs } from "./chart.js?v=leap";
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=encore";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=glint";
 import {
   openLetter,
   unfoldCard,
   zoomVillage,
   showMapLabels,
   enterBuilding,
-} from "./transitions.js?v=encore";
+} from "./transitions.js?v=glint";
 import {
   outfits,
   clothes,
@@ -20,7 +20,7 @@ import {
   normalizeLook,
   cleanName,
   finishRound,
-} from "./rules.js?v=encore";
+} from "./rules.js?v=glint";
 import {
   town,
   scenery,
@@ -28,9 +28,9 @@ import {
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=encore";
-import { playRound } from "./games.js?v=encore";
-import { restoreProfiles } from "./profiles.js?v=encore";
+} from "./art.js?v=glint";
+import { playRound } from "./games.js?v=glint";
+import { restoreProfiles } from "./profiles.js?v=glint";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),

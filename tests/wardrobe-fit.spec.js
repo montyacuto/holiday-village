@@ -677,3 +677,31 @@ test("each new accessory is visible at its mounting point on a mixed look", asyn
   });
   expect(issues).toEqual([]);
 });
+
+test("hairlines frame both eyes without cutting through brows or cheeks", async ({
+  page,
+}) => {
+  const issues = await page.evaluate(async () => {
+    const { figure, changed, pixel } = window.wardrobeProbe;
+    const { closet } = await import("./js/rules.js");
+    const issues = [];
+    const reference = (await figure({ hair: 2 }))();
+    for (const [hair, name] of closet.hair.entries()) {
+      const head = (await figure({ hair }))();
+      for (const x of [73.5, 86.5]) {
+        if (changed(reference, head, x - 3, 44, x + 3, 48))
+          issues.push([name, x, "eye"]);
+        if (changed(reference, head, x - 1, 40.5, x + 1, 42))
+          issues.push([name, x, "brow"]);
+        if (changed(reference, head, x - 1, 49, x + 1, 53))
+          issues.push([name, x, "cheek"]);
+      }
+      for (let x = 70; x <= 90; x += 0.5)
+        for (let y = 32; y <= 51; y += 0.5)
+          if (head.data[pixel(head, x, y) + 3] < 230)
+            issues.push([name, x, y, "gap"]);
+    }
+    return issues;
+  });
+  expect(issues).toEqual([]);
+});

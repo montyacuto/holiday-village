@@ -180,10 +180,10 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=encore"),
+        await import("./js/art.js?v=glint"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
-      { defaultLook } = await import("./js/rules.js?v=encore");
+      { defaultLook } = await import("./js/rules.js?v=glint");
     const issues = [];
     for (const [name, id] of [
       ["ballet", 0],
@@ -242,10 +242,10 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=encore"),
+        await import("./js/art.js?v=glint"),
       { sampleMotion, skeleton } = await import("./js/rig.js?v=leap"),
       { clothes } = await import("./js/wardrobe.js?v=encore"),
-      { defaultLook } = await import("./js/rules.js?v=encore");
+      { defaultLook } = await import("./js/rules.js?v=glint");
     const canvas = document.createElement("canvas");
     canvas.style.width = "200px";
     document.body.append(canvas);
@@ -330,9 +330,9 @@ test("bracelets stay visible over arm warmers and follow the moving wrists", asy
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=encore"),
+        await import("./js/art.js?v=glint"),
       { skeleton, sampleMotion } = await import("./js/rig.js?v=leap"),
-      { defaultLook } = await import("./js/rules.js?v=encore");
+      { defaultLook } = await import("./js/rules.js?v=glint");
     const pieces = [
       ["zipper-warmers"],
       ["zipper-warmers", "stud-cuff"],
@@ -407,7 +407,7 @@ test("combo gestures keep the costume, moving limbs and footwear inside the fram
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameInset, frameWidth } =
-      await import("./js/art.js?v=encore");
+      await import("./js/art.js?v=glint");
     const { motionPlayer, skeleton } = await import("./js/rig.js?v=leap");
     const canvas = document.createElement("canvas");
     canvas.className = "airborne";

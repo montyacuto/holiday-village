@@ -76,7 +76,7 @@ export const closet = {
   ),
 };
 export const defaultLook = {
-  skin: 1,
+  skin: closet.skin.indexOf("Porcelain"),
   eye: 0,
   hairColor: 0,
   hair: 0,

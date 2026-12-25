@@ -89,6 +89,45 @@ test("muted play, replay and zero scores persist per song, leaving does not fini
   await expect(page.locator("#personal")).toContainText("Best score 100");
 });
 
+test("a successful Studio tap lights the hit line in just that lane and freezes on pause", async ({
+  page,
+}) => {
+  await enter(page, "ballet");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await click(page, "#start");
+  const first = songs[0].cues[0];
+  const lane = page.locator(".lane").nth(first.lane);
+  const light = lane.locator(".note-light");
+  const spread = () =>
+    light.locator(".rays").evaluate((node) => getComputedStyle(node).transform);
+  await page.clock.fastForward(Math.round(first.at * 1000));
+  await page.keyboard.press("dfjk"[(first.lane + 1) % 4]);
+  await expect(page.locator(".note-light:visible")).toHaveCount(0);
+  await lane.dispatchEvent("pointerdown", {
+    button: 0,
+    pointerType: "touch",
+    pointerId: 1,
+  });
+  await expect(page.locator(".note-light:visible")).toHaveCount(1);
+  await expect(light).toBeVisible();
+  await expect(light).toHaveCSS("pointer-events", "none");
+  const box = await lane.boundingBox(),
+    star = await light.boundingBox();
+  expect(
+    Math.abs(box.y + box.height * 0.8 - star.y - star.height / 2),
+  ).toBeLessThan(2);
+  const before = await spread();
+  await page.clock.runFor(125);
+  const expanding = await spread();
+  expect(expanding).not.toBe(before);
+  await click(page, "#pause");
+  await page.clock.fastForward(800);
+  expect(await spread()).toBe(expanding);
+  await click(page, "#resume");
+  await page.clock.runFor(350);
+  await expect(light).toBeHidden();
+  await expect(page.locator("#points")).toHaveText("100");
+});
 test("wrong lanes, misses and early releases break a streak without ending play", async ({
   page,
 }) => {
@@ -110,6 +149,7 @@ test("wrong lanes, misses and early releases break a streak without ending play"
   await expect(page.locator("#combo")).toHaveText("");
   await page.keyboard.press(await at(3));
   await expect(page.locator("#feedback")).toHaveText("A little longer");
+  await expect(page.locator(".note-light:visible")).toHaveCount(0);
   await expect(page.locator("#points")).toHaveText("200");
   await page.keyboard.press(await at(4));
   await page.keyboard.press(await at(5));
@@ -302,14 +342,26 @@ test("touch holds survive a pause when the same ribbon is picked back up", async
     });
   await page.clock.fastForward(Math.round(note.at * 1000));
   await down();
+  const light = key.locator(".note-light");
+  await expect(light).toBeVisible();
+  const state = () => light.evaluate((el) => el.style.cssText);
+  const startLight = await state();
   await page.clock.runFor(145);
+  expect(await state()).toBe(startLight); // Reduced motion keeps a static glow.
   await click(page, "#pause");
   await page.clock.fastForward(4500);
   await expect(page.locator("#points")).toHaveText("0");
   await click(page, "#resume");
   await down();
-  await page.clock.fastForward(600);
+  await page.clock.fastForward(365);
+  await expect(light).toBeVisible();
+  await expect(key).toHaveClass(/holding/);
+  await page.clock.fastForward(235);
   await expect(page.locator("#points")).toHaveText("150");
+  await expect(key).not.toHaveClass(/holding/);
+  await expect(light).toBeVisible();
+  await page.clock.fastForward(450);
+  await expect(light).toBeHidden();
 });
 
 test("a treat rising through a fading swipe cannot score", async ({ page }) => {

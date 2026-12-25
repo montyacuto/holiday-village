@@ -1,7 +1,7 @@
 import { motionPlayer } from "./rig.js?v=leap";
-import { avatar, prepareAvatar } from "./art.js?v=encore";
-import { tiles } from "./tiles.js?v=encore";
-import { treats } from "./treats.js?v=encore";
+import { avatar, prepareAvatar } from "./art.js?v=glint";
+import { tiles } from "./tiles.js?v=glint";
+import { treats } from "./treats.js?v=glint";
 
 export function playRound(root, id, look, muted, onFinish, onLeave, song) {
   const duration = song?.duration ?? 30;
