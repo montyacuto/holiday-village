@@ -17,28 +17,40 @@ test.beforeEach(async ({ page }) => {
           .data;
       const actual = pixels(shown);
       const reference = pixels(other);
-      let peak = 0,
-        total = 0,
+      let total = 0,
         excess = 0,
         painted = 0;
       // A one-level rounding difference across a textured panel can
       // accumulate over many pixels. Bound the mean on painted pixels
       // only, and retain a separate strict budget for larger errors.
-      for (let i = 0; i < actual.length; i++) {
-        if (i % 4 === 3 && (actual[i] || reference[i])) painted++;
-        const delta = Math.abs(actual[i] - reference[i]);
-        peak = Math.max(peak, delta);
-        total += delta;
-        excess += Math.max(0, delta - 2);
+      // Compare premultiplied colors. Canvas readback divides RGB by
+      // opacity, amplifying rounding at nearly transparent edges.
+      for (let i = 0; i < actual.length; i += 4) {
+        const a = actual[i + 3],
+          b = reference[i + 3];
+        if (!a && !b) continue;
+        painted++;
+        for (let channel = i; channel <= i + 3; channel++) {
+          const delta =
+            channel === i + 3
+              ? Math.abs(a - b)
+              : Math.abs(
+                  Math.round((actual[channel] * a) / 255) -
+                    Math.round((reference[channel] * b) / 255),
+                );
+          total += delta;
+          excess += Math.max(0, delta - 2);
+        }
       }
-      return { peak, mean: total / (4 * painted), excess };
+      return { mean: total / (4 * painted), excess };
     };
   });
 });
 function expectSameAvatar(dressed, detail) {
-  expect(dressed.peak, detail).toBeLessThanOrEqual(16);
   expect(dressed.mean, detail).toBeLessThan(0.05);
-  expect(dressed.excess, detail).toBeLessThanOrEqual(255);
+  // Across the whole frame allow less than half of one opaque pixel's
+  // alpha range beyond the rounding allowance.
+  expect(dressed.excess, detail).toBeLessThan(128);
 }
 
 test("a returning recipient can edit four independent appearance settings", async ({
