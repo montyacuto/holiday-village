@@ -1,4 +1,4 @@
-import { waitForArt } from "./art.js?v=post";
+import { waitForArt } from "./art.js?v=leap";
 import { pirouette } from "./pirouette.js?v=kicks";
 import { kicks } from "./kicks.js?v=kicks";
 

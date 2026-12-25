@@ -12,7 +12,9 @@ test.beforeEach(async ({ page }) => {
     );
     const { defaultLook } = await import("./js/rules.js" + version);
     const { clothes } = await import("./js/wardrobe.js" + version);
-    const { sampleMotion, skeleton } = await import("./js/rig.js" + version);
+    const { sampleMotion, skeleton, motionPlayer } = await import(
+      "./js/rig.js" + version
+    );
     async function figure(look) {
       const canvas = document.createElement("canvas");
       canvas.style.cssText = "position:fixed;top:0;left:-2000px";
@@ -75,6 +77,7 @@ test.beforeEach(async ({ page }) => {
       clothes,
       sampleMotion,
       skeleton,
+      motionPlayer,
     };
   });
 });
@@ -519,12 +522,23 @@ test("the open vest leaves the moving sleeves intact just past each armhole", as
   expect(issues).toEqual([]);
 });
 
-test("both long hems cover shoe uppers while toes stay visible through the kick", async ({
+test("both long hems cover shoe uppers while toes stay visible kicking to either side", async ({
   page,
 }) => {
   const issues = await page.evaluate(async () => {
-    const { figure, index, clothes, delta, skeleton, sampleMotion, pixel } =
-      window.wardrobeProbe;
+    const {
+      figure,
+      index,
+      clothes,
+      delta,
+      skeleton,
+      sampleMotion,
+      motionPlayer,
+      pixel,
+    } = window.wardrobeProbe;
+    const kick = motionPlayer("dojang");
+    kick.trigger(0);
+    kick.trigger(1);
     const issues = [];
     for (const art of ["trousers", "dobok-trousers"]) {
       const bottom = index("bottom", art);
@@ -539,45 +553,57 @@ test("both long hems cover shoe uppers while toes stay visible through the kick"
             }),
           ),
         );
-        for (const t of [0, 0.26, 0.36, 0.5, 0.86]) {
-          const motion = sampleMotion("dojang", t),
-            rig = skeleton(motion);
-          const frames = wardrobe.map((render) => render(motion));
-          const base = frames[index("feet", null)];
-          const [, knee, ankle] = rig.legs[1];
-          const dir = Math.atan2(ankle[1] - knee[1], ankle[0] - knee[0]);
-          for (const [i, frame] of frames.entries()) {
-            const name = clothes.feet[i].name;
-            // Boots and skates tuck the warmer higher. Compare the
-            // same knit length so that the stripe phase also matches.
-            const ref =
-              warm && ["boots", "figure-skate"].includes(clothes.feet[i].art)
-                ? frames[index("feet", "boots")]
-                : base;
-            for (const dist of warm ? [16, 20] : [3, 5, 7, 9]) {
-              const at = [
-                ankle[0] - Math.cos(dir) * dist,
-                ankle[1] - Math.sin(dir) * dist,
-              ];
-              if (delta(ref, frame, ...at) > 8)
-                issues.push([art, name, warm, t, "upper", dist]);
-            }
-            // A visible area near the toe changes with footwear. Rotation
-            // here is the shoe angle, independent of the shin/cuff angle.
-            let visible = 0;
-            for (let u = 7; u < 16; u += 0.5)
-              for (let v = 0; v < 11; v += 0.5) {
-                const x =
-                  ankle[0] + u * Math.cos(rig.foot) - v * Math.sin(rig.foot);
-                const y =
-                  ankle[1] + u * Math.sin(rig.foot) + v * Math.cos(rig.foot);
-                if (
-                  frame.data[pixel(frame, x, y) + 3] > 160 &&
-                  (frame === base || delta(base, frame, x, y) > 15)
-                )
-                  visible++;
+        for (const side of [0, 1]) {
+          for (const t of side
+            ? [0, 0.26, 0.36, 0.5, 0.86]
+            : [0.09, 0.16, 0.19, 0.34]) {
+            const motion = side ? sampleMotion("dojang", t) : kick.value(1 + t);
+            const rig = skeleton(motion);
+            const angle = rig.feet[side];
+            const frames = wardrobe.map((render) => render(motion));
+            const base = frames[index("feet", null)];
+            const [, knee, ankle] = rig.legs[side].map((p) =>
+              p.map((x, i) => x + rig.offset[i]),
+            );
+            const dir = Math.atan2(ankle[1] - knee[1], ankle[0] - knee[0]);
+            for (const [i, frame] of frames.entries()) {
+              const name = clothes.feet[i].name;
+              // Boots and skates tuck the warmer higher. Compare the
+              // same knit length so that the stripe phase also matches.
+              const ref =
+                warm && ["boots", "figure-skate"].includes(clothes.feet[i].art)
+                  ? frames[index("feet", "boots")]
+                  : base;
+              for (const dist of warm ? [16, 20] : [3, 5, 7, 9]) {
+                const at = [
+                  ankle[0] - Math.cos(dir) * dist,
+                  ankle[1] - Math.sin(dir) * dist,
+                ];
+                if (delta(ref, frame, ...at) > 8)
+                  issues.push([art, name, warm, side, t, "upper", dist]);
               }
-            if (visible < 9) issues.push([art, name, warm, t, "toe", visible]);
+              // A visible area near the toe changes with footwear. Rotation
+              // here is the shoe angle, independent of the shin/cuff angle.
+              let visible = 0;
+              for (let u = 7; u < 16; u += 0.5)
+                for (let v = 0; v < 11; v += 0.5) {
+                  const x =
+                    ankle[0] +
+                    (side ? u : -u) * Math.cos(angle) -
+                    v * Math.sin(angle);
+                  const y =
+                    ankle[1] +
+                    (side ? u : -u) * Math.sin(angle) +
+                    v * Math.cos(angle);
+                  if (
+                    frame.data[pixel(frame, x, y) + 3] > 160 &&
+                    (frame === base || delta(base, frame, x, y) > 15)
+                  )
+                    visible++;
+                }
+              if (visible < 9)
+                issues.push([art, name, warm, side, t, "toe", visible]);
+            }
           }
         }
       }

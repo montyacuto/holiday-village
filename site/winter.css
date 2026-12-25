@@ -1197,6 +1197,25 @@ h2 {
   margin-inline: calc(-1 * clamp(16px, 4vw, 65px));
   overflow: hidden;
 }
+/* In the stacked layout the avatar stands above the controls. Bring the
+   painted floor up to the feet and keep it visible during a jump. */
+@media (aspect-ratio < 6/5) {
+  .play-module.room-ballet .backdrop {
+    top: auto;
+    height: 145%;
+  }
+  .rehearsal .backdrop {
+    top: auto;
+    min-height: calc(690px + 3 * var(--safe-bottom));
+  }
+  .play-module.room-ballet .backdrop img,
+  .rehearsal .backdrop img {
+    object-position: center bottom;
+  }
+}
+.doll.airborne {
+  aspect-ratio: 216/266;
+}
 .arena .doll {
   position: absolute;
   bottom: 0;
@@ -1208,7 +1227,7 @@ h2 {
   left: auto;
   right: 2%;
   transform: none;
-  height: 53%;
+  height: 56.4%;
 }
 #targets {
   position: absolute;
@@ -1248,7 +1267,7 @@ h2 {
 }
 .ballet .doll {
   bottom: 47%;
-  height: 50%;
+  height: 53%;
 }
 .ballet #targets {
   inset: 51% 0 0;
@@ -1374,7 +1393,7 @@ h2 {
   .ballet .doll {
     left: 23%;
     bottom: 0;
-    height: 96%;
+    height: 100%;
     max-width: 46%;
   }
 }

@@ -1,11 +1,11 @@
-import { songs } from "./chart.js?v=encore";
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=post";
+import { songs } from "./chart.js?v=leap";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=leap";
 import {
   openLetter,
   unfoldCard,
   showMapLabels,
   enterBuilding,
-} from "./transitions.js?v=post";
+} from "./transitions.js?v=leap";
 import {
   outfits,
   clothes,
@@ -28,8 +28,8 @@ import {
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=post";
-import { playRound } from "./games.js?v=post";
+} from "./art.js?v=leap";
+import { playRound } from "./games.js?v=leap";
 import { restoreProfiles } from "./profiles.js?v=post";
 
 const app = document.querySelector("#app"),
@@ -491,7 +491,7 @@ function game(id, song) {
       <button id="pause" class="back">Pause</button>
       <div class="scorebar"><span><b id="points">0</b> points</span><span id="combo"></span><output id="feedback"></output><span id="clock">30s</span></div>
       <div id="arena" class="arena ${id}" aria-label="${g.title} play area">
-        <canvas width="216" height="250" class="doll" role="img" aria-label="Your avatar"></canvas>
+        <canvas width="216" height="266" class="doll airborne" role="img" aria-label="Your avatar"></canvas>
         <div id="targets"></div>
       </div>
       <div class="pause-panel" hidden>
@@ -599,7 +599,7 @@ drawer.onclick = (e) => {
   }
 };
 const preview = new URL(location.href).searchParams.get("rehearsal");
-if (preview === "ballet" || preview === "dojang") {
+if (["ballet", "dojang", "ballet-combo", "dojang-combo"].includes(preview)) {
   rehearsal(
     person?.look,
     preview,

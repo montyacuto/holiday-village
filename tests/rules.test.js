@@ -155,6 +155,49 @@ test("repeated hits blend from the current pose and a held ballet cue sustains i
   assert.deepEqual(dance.value(0.85), dance.value(1.35));
 });
 
+test("weight transfers keep the supporting ankle fixed, then both feet clear the ground", () => {
+  const rest = skeleton(staticMotion("stand"));
+  function foot(rig, i) {
+    return rig.legs[i][2].map((v, j) => v + rig.offset[j]);
+  }
+  for (const id of ["dojang", "ballet"]) {
+    const player = motionPlayer(id);
+    const ballet = id === "ballet";
+    for (let i = 0; i < 2; i++) {
+      player.trigger(i);
+      const rig = skeleton(player.value(i + (ballet ? 0.41 : 0.184)));
+      assert.ok(
+        Math.hypot(...foot(rig, i).map((x, j) => x - rest.legs[i][2][j])) <
+          1e-6,
+      );
+      assert.ok(foot(rig, 1 - i)[1] < 210);
+      assert.equal(Math.abs(rig.feet[i]), 0);
+      assert.ok(Math.abs(rig.feet[1 - i]) > 0.7);
+    }
+    player.trigger(2, 0, 4);
+    const peak = ballet ? 0.31 : 0.405;
+    const landing = ballet ? 0.485 : 0.54;
+    const air = skeleton(player.value(2 + peak));
+    assert.ok(air.offset[1] < -17);
+    for (const i of [0, 1]) assert.ok(foot(air, i)[1] < 190);
+    // Redirect mid-flight. No discontinuity, no hanging in the air.
+    player.trigger(2 + peak, 0, 5);
+    assert.deepEqual(skeleton(player.value(2 + peak)), air);
+    assert.ok(player.value(2 + landing - 0.03).height > 0);
+    assert.ok(player.value(2 + landing + 0.03).height < 0);
+    for (let n = 0; n <= 160; n++) {
+      const r = skeleton(player.value(2 + peak + n / 100));
+      for (const [i, leg] of r.legs.entries())
+        for (const j of [1, 2]) {
+          const len = (l) =>
+            Math.hypot(l[j][0] - l[j - 1][0], l[j][1] - l[j - 1][1]);
+          assert.ok(Math.abs(len(leg) - len(rest.legs[i])) < 1e-8);
+        }
+    }
+    assert.deepEqual(skeleton(player.value(4)), rest);
+  }
+});
+
 test("worn accessories migrate once, share compatible spots, and stay independent", async () => {
   const { wearOutfit, toggleAccessory, outfits } =
     await import("../site/js/wardrobe.js");
@@ -241,7 +284,7 @@ test("the fifteen wardrobe designs can be worn as separate pieces and in coordin
   }
 });
 
-test("a Dojo cut snaps out quickly, returns to stance and can become a two-kick combo", () => {
+test("the Dojo alternates kicks, opens the chopping hand and chains a jumping switch kick", () => {
   const player = motionPlayer("dojang");
   player.trigger(0);
   const first = player.value(0.19);
@@ -249,9 +292,20 @@ test("a Dojo cut snaps out quickly, returns to stance and can become a two-kick 
   assert.ok(player.value(0.34).knee < -100);
   assert.deepEqual(player.value(0.6), staticMotion("stand"));
   player.trigger(1);
-  assert.ok(player.value(1.19).thigh > first.thigh + 20);
+  assert.ok(player.value(1.19).leftThigh > first.thigh + 20);
   player.trigger(2);
-  assert.ok(player.value(2.19).thigh > 145);
+  const strike = skeleton(player.value(2.184));
+  assert.equal(strike.arms[0].grip, 1);
+  assert.equal(strike.arms[1].grip, 0);
+  assert.ok(strike.arms[1].bones[2][0] > 146);
+  assert.ok(strike.offset[1] > 4);
+  player.trigger(3);
+  assert.ok(player.value(3.19).leftThigh > 145);
+  for (const t of [4, 5, 6, 7]) player.trigger(t);
+  const other = skeleton(player.value(7.184));
+  assert.equal(other.arms[1].grip, 1);
+  assert.equal(other.arms[0].grip, 0);
+  assert.ok(other.arms[0].bones[2][0] < 14);
   for (const chain of [true, false]) {
     const combo = motionPlayer("dojang");
     combo.trigger(0, 0, chain ? 1 : 4);
@@ -261,8 +315,10 @@ test("a Dojo cut snaps out quickly, returns to stance and can become a two-kick 
       assert.deepEqual(combo.value(0.055), before);
     }
     assert.ok(combo.value(0.184).knee > -16);
-    assert.ok(combo.value(0.284).knee < -100);
-    assert.ok(combo.value(0.41).thigh > 137 && combo.value(0.41).spark > 0);
+    assert.ok(combo.value(0.23).knee < -100);
+    assert.ok(combo.value(0.326).leftKnee < -100);
+    const peak = combo.value(0.41);
+    assert.ok(peak.leftThigh > 120 && peak.knee < -80 && peak.spark > 0);
     assert.deepEqual(combo.value(0.88), staticMotion("stand"));
   }
 });
@@ -278,11 +334,11 @@ test("ballet redirects in motion, sustains a balance and extends the working leg
   assert.ok(Math.abs(left - right) < 10 && Math.abs(left) > 25);
   const second = dance.value(1.03);
   assert.ok(second.leftShoulder - second.shoulder > 60);
-  assert.ok(second.knee < -90);
+  assert.ok(second.leftKnee < -90);
   dance.trigger(1.12, 0.75, 3);
   assert.deepEqual(dance.value(1.63), dance.value(1.81));
   dance.trigger(2.31, 0, 4);
-  assert.ok(dance.value(2.72).thigh > 50);
+  assert.ok(dance.value(2.62).leftThigh > 60 && dance.value(2.62).thigh > 45);
   dance.trigger(2.75, 0, 5);
   assert.ok(dance.value(2.85).spark > 0);
   dance.breakCombo();

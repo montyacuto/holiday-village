@@ -74,6 +74,37 @@ test("rehearsal links can be scrubbed and replayed without creating a recipient"
   }
   expect(faults).toEqual([]);
 });
+test("both combo previews can seek backwards through the jump, land and replay", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./?rehearsal=ballet-combo");
+  const doll = page.locator(".rehearsal-stage canvas"),
+    slider = page.getByRole("slider");
+  for (const [name, peak] of [
+    ["Ballet combo", "470"],
+    ["Dojo combo", "563"],
+  ]) {
+    const button = page.getByRole("button", { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(slider).toBeEnabled();
+    const idle = await capturePixels(doll);
+    await slider.fill(peak);
+    const airborne = await capturePixels(doll);
+    expect(await changedFraction(doll, idle)).toBeGreaterThan(0.01);
+    await slider.fill("1000");
+    expect(await changedFraction(doll, idle)).toBeLessThan(0.0001);
+    await slider.fill(peak);
+    expect(await changedFraction(doll, airborne)).toBeLessThan(0.0001);
+    await idle.dispose();
+    await airborne.dispose();
+    await page.locator("#play-move").click();
+    await expect(page.locator("#play-move")).toHaveText("Pause");
+    await page.locator("#play-move").click();
+  }
+});
+
 for (const [id, preset] of [
   ["ballet", 5],
   ["dojang", 1],
@@ -144,7 +175,7 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=post"),
+        await import("./js/art.js?v=leap"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
       { defaultLook } = await import("./js/rules.js?v=post");
@@ -206,8 +237,8 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=post"),
-      { sampleMotion, skeleton } = await import("./js/rig.js?v=encore"),
+        await import("./js/art.js?v=leap"),
+      { sampleMotion, skeleton } = await import("./js/rig.js?v=leap"),
       { clothes } = await import("./js/wardrobe.js?v=post"),
       { defaultLook } = await import("./js/rules.js?v=post");
     const canvas = document.createElement("canvas");
@@ -294,8 +325,8 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=post"),
-      { skeleton, sampleMotion } = await import("./js/rig.js?v=encore"),
+        await import("./js/art.js?v=leap"),
+      { skeleton, sampleMotion } = await import("./js/rig.js?v=leap"),
       { defaultLook } = await import("./js/rules.js?v=post");
     const pieces = [
       ["zipper-warmers"],
@@ -368,9 +399,10 @@ test("combo gestures keep the costume, moving limbs and footwear inside the fram
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameInset, frameWidth } =
-      await import("./js/art.js?v=post");
-    const { motionPlayer, skeleton } = await import("./js/rig.js?v=encore");
+      await import("./js/art.js?v=leap");
+    const { motionPlayer, skeleton } = await import("./js/rig.js?v=leap");
     const canvas = document.createElement("canvas");
+    canvas.className = "airborne";
     canvas.style.width = 288 / Math.min(2, devicePixelRatio) + "px";
     document.body.append(canvas);
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -394,7 +426,7 @@ test("combo gestures keep the costume, moving limbs and footwear inside the fram
       const scale = canvas.width / frameWidth;
       const anim = motionPlayer(name);
       const step = name === "ballet" ? 0.51 : 0.8;
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 8; i++) {
         const start = i * step;
         anim.trigger(start, 0, i + 1);
         for (let j = 1; j <= 14; j++) {
@@ -413,24 +445,26 @@ test("combo gestures keep the costume, moving limbs and footwear inside the fram
                   (y - 110) * Math.cos(rig.chest),
               ]),
           );
-          joints.push(rig.legs[1][1]);
+          joints.push(...rig.legs.map((leg) => leg[1]));
           const alpha = (x, y) =>
             ctx.getImageData(
-              Math.floor((x + frameInset) * scale),
-              Math.floor(y * scale),
+              Math.floor((x + frameInset + rig.offset[0]) * scale),
+              Math.floor((y + 16 + rig.offset[1]) * scale),
               1,
               1,
             ).data[3];
           if (joints.some(([x, y]) => alpha(x, y) < 215))
             issues.push([name, top, i, j, "joint"]);
-          const edge = ctx.getImageData(
-            canvas.width - 2,
-            0,
-            2,
-            canvas.height,
-          ).data;
-          if (edge.some((v, k) => k % 4 === 3 && v > 30))
-            issues.push([name, top, i, j, "shoe"]);
+          for (const [side, x, y, w, h] of [
+            ["left", 0, 0, 2, canvas.height],
+            ["right", canvas.width - 2, 0, 2, canvas.height],
+            ["top", 0, 0, canvas.width, 2],
+            ["bottom", 0, canvas.height - 2, canvas.width, 2],
+          ]) {
+            const edge = ctx.getImageData(x, y, w, h).data;
+            if (edge.some((v, k) => k % 4 === 3 && v > 30))
+              issues.push([name, top, i, j, side]);
+          }
         }
       }
     }

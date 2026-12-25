@@ -1,5 +1,5 @@
-import { motionPlayer } from "./rig.js?v=encore";
-import { avatar, prepareAvatar } from "./art.js?v=post";
+import { motionPlayer } from "./rig.js?v=leap";
+import { avatar, prepareAvatar } from "./art.js?v=leap";
 import { tiles } from "./tiles.js?v=post";
 import { treats } from "./treats.js?v=post";
 

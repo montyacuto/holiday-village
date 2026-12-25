@@ -1,5 +1,5 @@
-import { staticMotion } from "./rig.js?v=encore";
-import { drawRigged } from "./rig-figure.js?v=post";
+import { staticMotion } from "./rig.js?v=leap";
+import { drawRigged } from "./rig-figure.js?v=leap";
 import { buildings, finishedVillage, normalizeLook } from "./rules.js?v=post";
 import { complexions, dyes, irises, drawHead } from "./portrait.js?v=shoulders";
 import { bareFoot } from "./figure.js?v=shoulders";
@@ -160,12 +160,14 @@ export async function prepareAvatar(canvas, look) {
     ornaments: Object.fromEntries(ornaments),
   };
   const c = canvas.getContext("2d");
+  // Give jumps a little sky while keeping the resting doll at the same scale.
+  const headroom = canvas.classList.contains("airborne") ? 16 : 0;
   function resize() {
     const w = Math.max(
         1,
         Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)),
       ),
-      h = Math.round((w * 250) / frameWidth);
+      h = Math.round((w * (250 + headroom)) / frameWidth);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
   }
@@ -174,8 +176,8 @@ export async function prepareAvatar(canvas, look) {
     if (revisions.get(canvas) !== revision) return;
     c.resetTransform();
     c.clearRect(0, 0, canvas.width, canvas.height);
-    c.scale(canvas.width / frameWidth, canvas.height / 250);
-    c.translate(frameInset, 0);
+    c.scale(canvas.width / frameWidth, canvas.height / (250 + headroom));
+    c.translate(frameInset, headroom);
     c.lineJoin = "round";
     c.lineCap = "round";
     drawRigged(

@@ -1,7 +1,7 @@
 import { clothes } from "./wardrobe.js?v=post";
 import { complexions } from "./portrait.js?v=shoulders";
 import { path, stamp, shoe, footBase } from "./figure.js?v=shoulders";
-import { skeleton } from "./rig.js?v=encore";
+import { skeleton } from "./rig.js?v=leap";
 import {
   drawNeckBack,
   drawChestAccessories,
@@ -875,7 +875,7 @@ function skirt(c, image, piece, rig) {
 // Stagger their radius and brightness so the costume stays readable.
 function flourish(c, rig, phase) {
   const points = [
-    rig.legs[1][2],
+    ...rig.legs.filter((leg) => leg[2][1] < 209).map((leg) => leg[2]),
     ...rig.arms.map(({ bones: [, , [x, y]] }) => [
       80 + (x - 80) * Math.cos(rig.chest) - (y - 110) * Math.sin(rig.chest),
       110 + (x - 80) * Math.sin(rig.chest) + (y - 110) * Math.cos(rig.chest),
@@ -889,7 +889,13 @@ function flourish(c, rig, phase) {
         d = 9 + 22 * t;
       const x = p[0] + Math.cos(a) * d,
         y = p[1] + Math.sin(a) * d - t * 6;
-      if (x < -21 || x > 181 || y < 7 || y > 225) continue;
+      if (
+        x + rig.offset[0] < -21 ||
+        x + rig.offset[0] > 181 ||
+        y + rig.offset[1] < 6 ||
+        y > 225
+      )
+        continue;
       c.save();
       c.translate(x, y);
       c.globalAlpha = Math.sin(t * Math.PI);
@@ -919,17 +925,22 @@ export function drawRigged(c, look, motion, images, portrait) {
     c.scale(2.85, 2.85);
     c.translate(-80, -52);
   } else {
+    const air = Math.max(0, motion.height ?? 0);
+    c.save();
+    c.globalAlpha *= 1 - air / 38;
     c.fillStyle = "#30433432";
     c.beginPath();
-    c.ellipse(80, 225, 34, 3.2, 0, 0, 2 * Math.PI);
+    c.ellipse(80, 225, 34 - air * 0.48, 3.2, 0, 0, 2 * Math.PI);
     c.fill();
+    c.restore();
+    c.translate(...r.offset);
     if (motion.spark != null) flourish(c, r, motion.spark);
   }
   const feet = clothes.feet[look.feet];
   const looseHem = lower.trousers && !ornaments.calves;
   for (const [i, leg] of r.legs.entries()) {
     if (!lower.trousers) skinLimb(c, leg, [5.9, 7.25, 4.05, 6.35, 2.65], skin);
-    const rotation = i ? r.foot : 0;
+    const rotation = r.feet[i];
     footBase(c, feet, leg, i, skin, rotation);
     if (looseHem && foot) {
       // The foot rotates independently. Clip tall laces and ribbons at
@@ -1001,7 +1012,7 @@ export function drawRigged(c, look, motion, images, portrait) {
   for (const [i, leg] of r.legs.entries()) {
     if (!looseHem) {
       drawLegAccessories(c, ornaments, leg, i, lower, feet);
-      shoe(c, foot, feet, leg, i, i ? r.foot : 0);
+      shoe(c, foot, feet, leg, i, r.feet[i]);
     }
   }
   if (hasSkirt) skirt(c, bottom, lower, r);
