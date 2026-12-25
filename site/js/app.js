@@ -135,7 +135,7 @@ function backButton() {
   return '<button class="back" id="back">‹ Village</button>';
 }
 function postcard() {
-  return `<figure class="postcard"><div class="print-frame">${town()}</div><figcaption>Winter Village</figcaption></figure>`;
+  return `<figure class="postcard"><div class="print-frame">${town()}</div><figcaption>Sisters' Winter Village</figcaption></figure>`;
 }
 function entry() {
   page(

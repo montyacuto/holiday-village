@@ -1956,7 +1956,7 @@ dialog::backdrop {
     padding: 5px 5px 0;
   }
   .postcard figcaption {
-    font-size: 18px;
+    font-size: clamp(14px, 4.5svh, 18px);
     padding: 4px;
   }
   #app:is([data-scene="envelope"], [data-scene="greeting"]) {

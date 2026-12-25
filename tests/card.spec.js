@@ -40,6 +40,21 @@ test("card lettering, wardrobe labels and game directions fit a small phone", as
     return faces.some((face) => face.status === "loaded");
   });
   expect(font).toBe(true);
+  const caption = page.locator(".entry figcaption");
+  await expect(caption).toHaveText("Sisters' Winter Village");
+  for (const viewport of [
+    { width: 568, height: 320 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(caption).toBeInViewport({ ratio: 1 });
+    const lines = await caption.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+    expect(lines).toBe(1);
+  }
   await page
     .getByLabel("Your name", { exact: true })
     .fill("Alexandra Louise Grace Winter Wonderland");
