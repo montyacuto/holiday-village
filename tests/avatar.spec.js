@@ -78,7 +78,7 @@ test("a returning recipient can edit four independent appearance settings", asyn
     for (const label of [
       "Open envelope for " + name,
       "Open holiday card",
-      "Wardrobe",
+      "Tap to enter the Christmas village",
     ])
       await button(label).click();
   }
@@ -129,7 +129,7 @@ test("a returning recipient can edit four independent appearance settings", asyn
     const matches = await doll.evaluate(
       async (shown, { look, pose }) => {
         const { avatar } = await import(
-          new URL("js/art.js?v=leap", document.baseURI)
+          new URL("js/art.js?v=christmas", document.baseURI)
         );
         const expected = document.createElement("canvas");
         expected.style.cssText = `position:fixed;left:-10000px;width:${shown.clientWidth}px`;
@@ -161,7 +161,7 @@ test("hair registers to one face, and clothing covers the same joints in every p
   await page.goto("./");
   const issues = await page.evaluate(async (start) => {
     const { avatar, frameWidth, frameInset } = await import(
-      new URL("js/art.js?v=leap", document.baseURI)
+      new URL("js/art.js?v=christmas", document.baseURI)
     );
     const c = document.createElement("canvas");
     c.style.width = "160px";
@@ -299,7 +299,7 @@ test("outfits can be tried on, mixed with ballet pieces, and saved per recipient
     for (const name of [
       "Open envelope for Sky",
       "Open holiday card",
-      "Wardrobe",
+      "Tap to enter the Christmas village",
     ])
       await button(name).click();
   };
@@ -418,7 +418,7 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     for (const name of [
       "Open envelope for Piper",
       "Open holiday card",
-      "Wardrobe",
+      "Tap to enter the Christmas village",
     ])
       await button(name).click();
   };
@@ -499,7 +499,7 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     await page.getByRole("slider").fill("420");
     const comparison = await page.locator(".rehearsal .doll").evaluate(
       async (shown, { look, id }) => {
-        const { prepareAvatar } = await import("./js/art.js?v=leap"),
+        const { prepareAvatar } = await import("./js/art.js?v=christmas"),
           { sampleMotion } = await import("./js/rig.js?v=leap");
         const other = document.createElement("canvas");
         other.style.cssText = `position:absolute;left:-2000px;width:${shown.clientWidth}px`;

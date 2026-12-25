@@ -132,7 +132,12 @@ for (const [id, preset] of [
       );
       await page.goto("./");
       await page.emulateMedia({ reducedMotion: "reduce" });
-      for (const name of ["Open envelope for Aspen", "Open holiday card"])
+      for (const name of [
+        "Open envelope for Aspen",
+        "Open holiday card",
+        "Tap to enter the Christmas village",
+        "Enter the village",
+      ])
         await page.getByRole("button", { name, exact: true }).click();
       await page.locator("[data-door=" + id + "]").click();
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -175,7 +180,7 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=leap"),
+        await import("./js/art.js?v=christmas"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
       { defaultLook } = await import("./js/rules.js?v=post");
@@ -237,7 +242,7 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=leap"),
+        await import("./js/art.js?v=christmas"),
       { sampleMotion, skeleton } = await import("./js/rig.js?v=leap"),
       { clothes } = await import("./js/wardrobe.js?v=post"),
       { defaultLook } = await import("./js/rules.js?v=post");
@@ -325,7 +330,7 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=leap"),
+        await import("./js/art.js?v=christmas"),
       { skeleton, sampleMotion } = await import("./js/rig.js?v=leap"),
       { defaultLook } = await import("./js/rules.js?v=post");
     const pieces = [
@@ -399,7 +404,7 @@ test("combo gestures keep the costume, moving limbs and footwear inside the fram
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameInset, frameWidth } =
-      await import("./js/art.js?v=leap");
+      await import("./js/art.js?v=christmas");
     const { motionPlayer, skeleton } = await import("./js/rig.js?v=leap");
     const canvas = document.createElement("canvas");
     canvas.className = "airborne";

@@ -1,11 +1,12 @@
 import { songs } from "./chart.js?v=leap";
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=leap";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=christmas";
 import {
   openLetter,
   unfoldCard,
+  zoomVillage,
   showMapLabels,
   enterBuilding,
-} from "./transitions.js?v=leap";
+} from "./transitions.js?v=christmas";
 import {
   outfits,
   clothes,
@@ -19,7 +20,6 @@ import {
   normalizeLook,
   cleanName,
   finishRound,
-  finishedVillage,
 } from "./rules.js?v=post";
 import {
   town,
@@ -28,8 +28,8 @@ import {
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=leap";
-import { playRound } from "./games.js?v=leap";
+} from "./art.js?v=christmas";
+import { playRound } from "./games.js?v=christmas";
 import { restoreProfiles } from "./profiles.js?v=post";
 
 const app = document.querySelector("#app"),
@@ -194,11 +194,7 @@ function envelope() {
     </section>
     <section class="card-view ${size}" inert>
       <button class="folded-card" aria-label="Open holiday card">
-        <span class="card-inside" aria-hidden="true"><span class="inner-picture">${town(person.rounds, { fullSize: true })}</span></span>
-        <span class="card-cover">
-          <span class="card-front stationery"><span class="cover-art">${town(person.rounds)}</span><span class="card-lettering">Happy holidays,<em>${name()}!</em></span></span>
-          <span class="card-reverse"></span>
-        </span>
+        <span class="card-front stationery"><span class="cover-art">${town(person.rounds)}</span><span class="card-lettering">Happy holidays,<em>${name()}!</em></span></span>
       </button>
       <p>Tap to open the card</p>
     </section>`,
@@ -218,33 +214,67 @@ function envelope() {
   bind(".folded-card", async () => {
     if (card.inert) return;
     card.inert = true;
-    await unfoldCard(card);
-    if (!card.isConnected) return;
-    map();
-    showMapLabels(app);
+    card.insertAdjacentHTML("afterend", openCard());
+    const spread = app.querySelector(".open-card");
+    spread.inert = true;
+    await unfoldCard(card, spread);
+    if (!spread.isConnected) return;
+    card.remove();
+    spread.inert = false;
+    bind("#visit", visit);
+    app.focus({ preventScroll: true });
   });
 }
-function map() {
-  const hint = person.dressed
-    ? "Finish a game to get your letter."
-    : "Pick an outfit at the Wardrobe.";
-  page(
-    `<section class="village-page">
-      <div class="map-picture">${town(person.rounds, { playable: true, dressed: person.dressed })}</div>
-      <div class="map-title"><h1>Winter Village</h1></div>
-      ${finishedVillage(person) ? "" : `<div class="map-foot"><p class="map-caption">${hint}</p></div>`}
-    </section>`,
-    "map",
-  );
+function openCard(postOffice = false) {
+  return `<article class="open-card ${nameSize()}">
+    <section class="letter-paper">
+      <h1>Merry Christmas, <span>${name()}!</span></h1>
+      <p>We hope you have a wonderful day and can't wait to see you.</p>
+      <p>Have a great trip to Mexico!</p>
+      <p class="signature">Love, <span>Asher and Florence</span></p>
+    </section>
+    <div class="village-print">
+      <div class="inner-picture">${town(person.rounds)}</div>
+      ${postOffice ? '<button class="primary" id="home">Continue playing</button>' : '<button class="primary" id="visit">Tap to enter the Christmas village</button>'}
+    </div>
+  </article>`;
+}
+
+function village() {
+  return `<section class="village-page">
+    <div class="map-picture">${town(person.rounds, { playable: true, dressed: person.dressed })}</div>
+    <div class="map-title"><h1>Winter Village</h1></div>
+  </section>`;
+}
+
+async function visit() {
+  const spread = app.querySelector(".open-card");
+  if (spread.inert) return;
+  spread.inert = true;
+  app.insertAdjacentHTML("beforeend", village());
   const view = app.querySelector(".village-page");
+  view.inert = true;
+  await zoomVillage(spread, view);
+  if (!view.isConnected) return;
+  const door = view.querySelector("[data-door=wardrobe]");
+  const painted = wardrobe(person.look, "outfits");
+  enterBuilding(app, view, door, painted);
+}
+
+function map() {
+  page(village(), "map");
+  const view = app.querySelector(".village-page");
+  showMapLabels(view);
   for (const door of view.querySelectorAll("[data-door]")) {
     door.onclick = () => {
       if (view.inert || door.disabled) return;
       view.inert = true;
       const id = door.dataset.door;
       let painted;
-      if (id === "post-office") finale();
-      else painted = id === "wardrobe" ? wardrobe() : gameIntro(id);
+      if (id === "post-office") {
+        page(`<div class="finale">${openCard(true)}</div>`, "finale");
+        bind("#home", map);
+      } else painted = id === "wardrobe" ? wardrobe() : gameIntro(id);
       enterBuilding(app, view, door, painted);
     };
   }
@@ -446,7 +476,17 @@ function gameIntro(id, song = songs[0]) {
         <small id="personal">30 seconds${stats ? " · Best score " + stats.best : ""}</small>
         <div class="brief-actions">
           <button class="primary" id="start">${g.start}</button>
-          ${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}
+          ${
+            id === "ballet"
+              ? `<button class="secondary" id="mute" aria-label="Music">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+              <path class="waves" d="M15.6 8.6a5 5 0 0 1 0 6.8M18.2 5.7a9 9 0 0 1 0 12.6"/>
+              <path class="slash" d="M3.2 3.2l17.6 17.6"/>
+            </svg>
+          </button>`
+              : ""
+          }
         </div>
       </div>
     </section>`,
@@ -469,8 +509,10 @@ function gameIntro(id, song = songs[0]) {
         (best == null ? "" : " · Best score " + best);
     };
     select.onchange();
-    const label = () =>
-      (mute.textContent = saved.muted ? "Sound off" : "Sound on");
+    const label = () => {
+      mute.setAttribute("aria-pressed", String(!saved.muted));
+      mute.title = saved.muted ? "Unmute music" : "Mute music";
+    };
     label();
     mute.onclick = () => {
       const muted = !saved.muted;
@@ -487,7 +529,7 @@ function game(id, song) {
   const g = studio[id];
   page(
     `<section class="module play-module room-${id}" aria-label="${g.title}">
-      ${scenery(id + "-room")}
+      ${id === "ballet" ? scenery("ballet-stage", { portrait: false }) : scenery(id + "-room")}
       <button id="pause" class="back">Pause</button>
       <div class="scorebar"><span><b id="points">0</b> points</span><span id="combo"></span><output id="feedback"></output><span id="clock">30s</span></div>
       <div id="arena" class="arena ${id}" aria-label="${g.title} play area">
@@ -510,14 +552,8 @@ function game(id, song) {
     person.look,
     saved.muted,
     (score) => {
-      let firstGame;
-      save(() => {
-        firstGame = !finishedVillage(person);
-        finishRound(person, id, score, song?.id);
-      });
-      const showResults = () => result(id, score, song);
-      if (firstGame) finale(showResults);
-      else showResults();
+      save(() => finishRound(person, id, score, song?.id));
+      result(id, score, song);
     },
     map,
     song,
@@ -543,23 +579,6 @@ function result(id, score, song) {
   art(".doll", (c) => avatar(c, person.look, id === "ballet" ? "bow" : "kick"));
   bind("#next", map);
   bind("#again", () => gameIntro(id, song));
-}
-function finale(showResults) {
-  page(
-    `<article class="finale">
-      ${showResults ? '<button class="back" id="results">‹ Results</button>' : ""}
-      <div class="letter-paper stationery ${nameSize()}">
-        <div class="mini-landscape">${town(person.rounds)}</div>
-        <h1>For ${name()},</h1>
-        <p>Come in out of the snow! We saved you the mug of cocoa with the most marshmallows.</p>
-        <p class="signature">Merry Christmas!</p>
-        <button id="home" class="primary">Continue playing</button>
-      </div>
-    </article>`,
-    "finale",
-  );
-  if (showResults) bind("#results", showResults);
-  bind("#home", map);
 }
 menu.onclick = () => {
   if (

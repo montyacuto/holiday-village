@@ -1,6 +1,6 @@
 import { staticMotion } from "./rig.js?v=leap";
 import { drawRigged } from "./rig-figure.js?v=leap";
-import { buildings, finishedVillage, normalizeLook } from "./rules.js?v=post";
+import { buildings, normalizeLook } from "./rules.js?v=post";
 import { complexions, dyes, irises, drawHead } from "./portrait.js?v=shoulders";
 import { bareFoot } from "./figure.js?v=shoulders";
 import { clothes, accessoryPieces } from "./wardrobe.js?v=post";
@@ -29,8 +29,11 @@ export function choicePicture(field, index) {
 }
 
 // The browser selects the same print for the transition and the full scene.
-export function scenery(key) {
-  return `<picture class="backdrop" aria-hidden="true"><source media="(max-aspect-ratio: 4/5)" srcset="${printURL(key + "-tall")}"><img alt="" src="${printURL(key)}" draggable="false"></picture>`;
+export function scenery(key, { portrait = true } = {}) {
+  const source = portrait
+    ? `<source media="(max-aspect-ratio: 4/5)" srcset="${printURL(key + "-tall")}">`
+    : "";
+  return `<picture class="backdrop" aria-hidden="true">${source}<img alt="" src="${printURL(key)}" draggable="false"></picture>`;
 }
 
 // An unavailable decoration shouldn't strand the recipient behind a loading screen.
@@ -58,15 +61,11 @@ export function town(
   { playable = false, dressed = true, fullSize = playable } = {},
 ) {
   const count = buildings.length;
-  const hasLetter = finishedVillage({ rounds });
   const rowCount = Math.ceil(count / 2);
   const stores = buildings
     .map((b, i) => {
-      const postOffice = b.id === "post-office";
-      const lit = postOffice
-        ? hasLetter
-        : !b.counts || Boolean(rounds[b.id]?.plays);
-      const locked = postOffice ? !hasLetter : !dressed && b.counts;
+      const lit = !b.counts || Boolean(rounds[b.id]?.plays);
+      const locked = !dressed && b.counts;
       const row = Math.floor(i / 2);
       // Follow the two banks of the winding path. Keep the right column
       // uphill of the pond on both the map and the printed card.

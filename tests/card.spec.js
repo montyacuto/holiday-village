@@ -9,9 +9,17 @@ async function arrive(page, name = "River") {
 async function openCard(page, name) {
   await page.getByRole("button", { name: "Open envelope for " + name }).click();
   await page.getByRole("button", { name: "Open holiday card" }).click();
-  const studio = page.locator('.map-door[data-door="ballet"]');
-  await expect(studio).toBeVisible();
-  if (await studio.isDisabled()) await door(page, "wardrobe");
+  await expect(page.locator(".letter-paper h1")).toHaveText(
+    "Merry Christmas, " + name + "!",
+  );
+  await page
+    .getByRole("button", { name: "Tap to enter the Christmas village" })
+    .click();
+  await expect(page.locator(".wardrobe:not([inert])")).toBeVisible();
+  await expect(page.locator(".options")).toHaveAttribute(
+    "data-field",
+    "outfits",
+  );
 }
 const menu = (page) =>
   page.getByRole("button", { name: "Recipients", exact: true }).click();
@@ -42,8 +50,25 @@ test("card lettering, wardrobe labels and game directions fit a small phone", as
   await page.getByRole("button", { name: /Open envelope/ }).click();
   await expect(page.locator(".card-lettering em")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Open holiday card" }).click();
-  await expect(page.locator(".map-caption")).toContainText("Wardrobe");
-  await door(page, "wardrobe");
+  await expect(page.locator(".letter-paper h1")).toHaveText(
+    "Merry Christmas, Alexandra Louise Grace Winter Wonderland!",
+  );
+  await expect(page.locator(".letter-paper p")).toHaveText([
+    "We hope you have a wonderful day and can't wait to see you.",
+    "Have a great trip to Mexico!",
+    "Love, Asher and Florence",
+  ]);
+  await expect(page.locator(".village-page")).toHaveCount(0);
+  for (const viewport of [
+    { width: 568, height: 320 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(page.locator(".open-card")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".inner-picture .facade")).toHaveCount(4);
+    await expect(page.locator("#visit")).toBeInViewport({ ratio: 1 });
+  }
+  await page.locator("#visit").click();
 
   // Even offscreen rows must contain their labels when the tray scrolls.
   for (const tab of [
@@ -73,6 +98,10 @@ test("card lettering, wardrobe labels and game directions fit a small phone", as
   }
   await page.getByRole("button", { name: "Enter the village" }).click();
   await door(page, "ballet");
+  await expect(page.locator(".game-module .backdrop img")).toHaveAttribute(
+    "src",
+    /ballet-room\.webp$/,
+  );
   for (const viewport of [
     { width: 320, height: 568 },
     { width: 568, height: 320 },
@@ -91,10 +120,50 @@ test("card lettering, wardrobe labels and game directions fit a small phone", as
   }
 });
 
+test("the Studio places the dancer on the floor above the lanes in portrait", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await arrive(page);
+  await page.locator("#wear").click();
+  await door(page, "ballet");
+  await page.locator("#mute").click();
+  await page.locator("#start").click();
+  const stage = page.locator(".play-module .backdrop img");
+  await expect(stage).toHaveAttribute("src", /ballet-stage\.webp$/);
+  await stage.evaluate((img) => img.decode());
+  for (const [width, height] of [
+    [320, 568],
+    [390, 754],
+    [430, 932],
+    [768, 1024],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const rect = (sel) =>
+            document.querySelector(sel).getBoundingClientRect();
+          const stage = rect(".play-module .backdrop img");
+          const doll = rect("#arena .doll");
+          // The painted wall ends 41% down the image. The standing rig
+          // has a floor shadow at y=225, with 16 units of headroom.
+          const feet = doll.top + (doll.height * 241) / 266;
+          return (
+            feet > stage.top + stage.height * 0.41 &&
+            feet < rect("#targets").top
+          );
+        }),
+      )
+      .toBe(true);
+  }
+});
+
 test("wardrobe and recipients persist independently through reloads", async ({
   page,
 }) => {
   await arrive(page);
+  await page.locator('[data-field="top"]').click();
   await page.getByRole("button", { name: "Star tee", exact: true }).click();
   await page.getByRole("button", { name: "Enter the village" }).click();
   await menu(page);
@@ -102,6 +171,7 @@ test("wardrobe and recipients persist independently through reloads", async ({
   await page.getByLabel("Your name", { exact: true }).fill("Ash");
   await page.getByRole("button", { name: "Get my card" }).click();
   await openCard(page, "Ash");
+  await page.locator('button[data-field="top"]').click();
   await expect(
     page.getByRole("button", { name: "Ballet wrap" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -110,13 +180,13 @@ test("wardrobe and recipients persist independently through reloads", async ({
   await page.getByRole("button", { name: "River", exact: true }).click();
   await page.reload();
   await openCard(page, "River");
-  await door(page, "wardrobe");
+  await page.locator('button[data-field="top"]').click();
   await expect(page.getByRole("button", { name: "Star tee" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
 });
-test("both games, pause, scoring, finale and a persisted map", async ({
+test("the Christmas letter is always available and both games lead directly to results", async ({
   page,
 }) => {
   const faults = [];
@@ -128,8 +198,23 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await page.emulateMedia({ reducedMotion: "reduce" });
   await arrive(page);
   await page.getByRole("button", { name: "Enter the village" }).click();
+  await door(page, "post-office");
+  await expect(page.locator(".letter-paper h1")).toHaveText(
+    "Merry Christmas, River!",
+  );
+  await page.locator("#home").click();
   await door(page, "ballet");
-  await page.getByRole("button", { name: "Sound on" }).click();
+  const music = page.getByRole("button", { name: "Music", exact: true });
+  await expect(music).toHaveAttribute("aria-pressed", "true");
+  await expect(music.locator(".waves")).toBeVisible();
+  await expect(music.locator(".slash")).toBeHidden();
+  await music.click();
+  await expect(music).toHaveAttribute("aria-pressed", "false");
+  await expect(music.locator(".waves")).toBeHidden();
+  await expect(music.locator(".slash")).toBeVisible();
+  await page.locator("#back").click();
+  await door(page, "ballet");
+  await expect(music).toHaveAttribute("aria-pressed", "false");
   const anchor = new Date("2026-01-01T12:00:00Z");
   await page.clock.install({ time: anchor });
   await page.clock.pauseAt(new Date(+anchor + 1000));
@@ -160,13 +245,7 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await expect(page.locator("#clock")).toHaveText(remaining);
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await page.clock.fastForward(31000);
-  const note = page.locator(".letter-paper");
-  await expect(note).toContainText("For River,");
-  await expect(note).toContainText("Merry Christmas!");
-  await expect(
-    page.getByRole("button", { name: "Continue playing" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Results" }).click();
+  await expect(page.locator(".letter-paper")).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Take a bow!" }),
   ).toBeVisible();
@@ -192,11 +271,18 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await page.getByRole("button", { name: "Return to the village" }).click();
   await page.getByRole("button", { name: "Post Office" }).click();
   await expect(page.locator("#results")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "For River," })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Merry Christmas, River!" }),
+  ).toBeVisible();
   await page.clock.resume();
   await page.reload();
   await openCard(page, "River");
+  await page.locator("#back").click();
   await expect(page.getByRole("button", { name: "Post Office" })).toBeEnabled();
+  await door(page, "ballet");
+  await expect(music).toHaveAttribute("aria-pressed", "false");
+  await music.click();
+  await expect(music).toHaveAttribute("aria-pressed", "true");
   expect(faults).toEqual([]);
 });
 test("audio loads and begins on the dance button; mobile content fits", async ({
@@ -249,6 +335,7 @@ test("a full storage quota keeps the current visit playable across recipient swi
   await menu(page);
   await page.getByRole("button", { name: "River", exact: true }).click();
   await openCard(page, "River");
+  await page.locator("#back").click();
   await expect(page.locator("[data-door=ballet]")).toBeEnabled();
 });
 

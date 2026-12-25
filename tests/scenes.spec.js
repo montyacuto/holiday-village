@@ -44,39 +44,43 @@ test("the envelope reveals a folded card that expands into the playable viewport
   ).toContainText("Happy holidays,");
   await expect(page.locator(".map-door")).toHaveCount(0);
   await page.getByRole("button", { name: "Open holiday card" }).click();
-  // The illustration stays the size of the viewport throughout the zoom.
-  // Layout must not cross the portrait breakpoint or stretch the buildings.
+  const enter = page.getByRole("button", {
+    name: "Tap to enter the Christmas village",
+  });
+  await expect(enter).toBeVisible();
+  await expect(page.locator(".letter-paper h1")).toHaveText(
+    "Merry Christmas, Winter!",
+  );
+  await expect(page.locator(".map-door")).toHaveCount(0);
+  await enter.click();
+  // A wide print opens into a tall map. Each facade must scale uniformly
+  // on its way to the new position, with the labels kept out of the zoom.
   await page.waitForFunction(
     () => {
-      const preview = document.querySelector(".inner-picture .town");
-      const animation = preview
-        ?.getAnimations()
-        .find((a) => a.playState === "running");
-      if (!animation) return false;
-      const rect = preview.getBoundingClientRect();
+      const view = document.querySelector(".village-page.arriving");
+      if (!view?.getAnimations().some((a) => a.playState === "running"))
+        return false;
+      const shops = Array.from(view.querySelectorAll(".facade"));
       return (
-        animation.effect.getKeyframes().every((frame) => frame.transform) &&
-        Math.abs(preview.clientWidth - innerWidth) < 2 &&
-        rect.width < innerWidth &&
-        Math.abs(rect.width / rect.height - innerWidth / innerHeight) < 0.01
+        view.inert &&
+        shops.length === 4 &&
+        shops.every((img) => {
+          const rect = img.getBoundingClientRect();
+          return (
+            img.naturalWidth > 0 &&
+            img.getAnimations().length > 0 &&
+            Math.abs(
+              rect.width / img.clientWidth - rect.height / img.clientHeight,
+            ) < 0.02
+          );
+        })
       );
     },
     null,
     { timeout: 5000 },
   );
-  await fillsScreen(page, ".village-page");
-  await expect(page.locator(".map-door[data-door=ballet]")).toBeDisabled();
-  await expect
-    .poll(() =>
-      page
-        .locator(".map-door img")
-        .evaluateAll((nodes) =>
-          nodes.every((i) => i.complete && i.naturalWidth > 0),
-        ),
-    )
-    .toBeTruthy();
-  await page.getByRole("button", { name: "Wardrobe", exact: true }).click();
   await fillsScreen(page, ".wardrobe");
+  await expect(page.locator(".arrival,.village-page")).toHaveCount(0);
   await expect(page.locator(".doll")).toHaveAttribute("data-painted", "true");
   await page.getByRole("button", { name: "Accessories", exact: true }).click();
   await page.getByRole("button", { name: "Star clips" }).click();
@@ -95,6 +99,30 @@ test("the envelope reveals a folded card that expands into the playable viewport
   expect(bounds.height).toBeGreaterThan(185);
 });
 
+test("switching recipients as the village opens cancels the automatic Wardrobe visit", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await page.locator("#first-name").fill("Piper");
+  for (const selector of ["form .primary", ".env-open", ".folded-card"])
+    await page.locator(selector).click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.locator("#visit").click();
+  await page.waitForFunction(
+    () => document.querySelector(".village-page")?.getAnimations().length,
+  );
+  await page.locator("#menu").dispatchEvent("click");
+  await page.locator("#new-profile").click();
+  await page.locator("#first-name").fill("Ash");
+  await page.locator("form .primary").click();
+  await page.locator(".env-open").click();
+  await expect(
+    page.locator(".card-view:not([inert]) .card-lettering"),
+  ).toContainText("Ash!");
+  await expect(page.locator(".wardrobe,.village-page")).toHaveCount(0);
+});
+
 async function dressedVillage(page, rounds = {}) {
   const person = newRecipient("Skye", "skye");
   person.dressed = true;
@@ -110,7 +138,12 @@ async function dressedVillage(page, rounds = {}) {
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
-  for (const name of ["Open envelope for Skye", "Open holiday card"])
+  for (const name of [
+    "Open envelope for Skye",
+    "Open holiday card",
+    "Tap to enter the Christmas village",
+    "Enter the village",
+  ])
     await page.getByRole("button", { name }).click();
 }
 
@@ -285,7 +318,7 @@ for (const room of ["ballet", "dojang"]) {
   });
 }
 
-test("village labels stay tappable and a saved Dojo score opens the Post Office", async ({
+test("village labels stay tappable and an existing recipient can reread the card", async ({
   page,
 }) => {
   await dressedVillage(page, { dojang: { plays: 1, best: 250 } });
@@ -336,7 +369,9 @@ test("village labels stay tappable and a saved Dojo score opens the Post Office"
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.locator("[data-door=post-office] .door-sign").click();
   await expect(page.locator(".arrival")).toHaveCount(0);
-  await expect(page.locator(".letter-paper")).toContainText("For Skye,");
+  await expect(page.locator(".letter-paper")).toContainText(
+    "Merry Christmas, Skye!",
+  );
   await expect(page.locator("#results")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue playing" }).click();
   await expect(page.getByRole("button", { name: "Post Office" })).toBeEnabled();

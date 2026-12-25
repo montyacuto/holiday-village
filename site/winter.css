@@ -423,37 +423,11 @@ h2 {
   box-shadow: 3px 5px #bbaf95;
   z-index: 1;
 }
-.card-cover,
-.card-front,
-.card-reverse,
-.card-inside {
+.card-front {
   display: block;
   position: absolute;
   inset: 0;
-}
-.card-front,
-.card-reverse,
-.card-inside {
   padding: 12px;
-  background: var(--paper);
-  border: 1px solid #bc9d78;
-}
-.card-inside,
-.card-reverse {
-  background: var(--paper) url("./assets/print/sprig.webp") center/36% auto
-    no-repeat;
-  outline: 1px solid #d3b785;
-  outline-offset: -9px;
-}
-.card-cover {
-  z-index: 2;
-  transform-origin: left;
-}
-.card-reverse {
-  transform: scaleX(-1);
-  opacity: 0;
-}
-.card-front {
   --corner: 30px;
   container-type: inline-size;
   border: 0;
@@ -487,18 +461,202 @@ h2 {
   font-style: normal;
 }
 
-.inner-picture {
+.open-card {
+  grid-area: 1 / 1;
+  width: min(100%, 984px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: relative;
+  text-align: center;
+  --inset: clamp(24px, 3.6vw, 42px);
+  --sprig: clamp(44px, 6vw, 74px);
+}
+.letter-paper,
+.village-print {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  padding: var(--inset);
+  gap: clamp(12px, 1.6vw, 20px);
+  background:
+    linear-gradient(to left, #98662332, transparent 7%),
+    radial-gradient(ellipse, #fffbf1, var(--paper) 80%, #f8eac9);
+  border-radius: 9px 0 0 9px;
+  box-shadow:
+    0 3px #d3bd91,
+    0 6px 12px #24130933;
+}
+.letter-paper::after,
+.village-print::after {
+  content: "";
   position: absolute;
-  inset: 12px;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid transparent;
+  border-image: url("./assets/evergreen.svg") 60 / var(--sprig) stretch;
+  border-image-width: var(--sprig) 0 var(--sprig) var(--sprig);
+}
+.village-print {
+  background:
+    linear-gradient(to right, #6f43184a, transparent 6%), var(--paper);
+  border-radius: 0 9px 9px 0;
+  gap: clamp(15px, 2.4vw, 26px);
+}
+.village-print::after {
+  border-image-width: var(--sprig) var(--sprig) var(--sprig) 0;
+}
+.letter-paper h1 {
+  font-size: clamp(26px, 4vw, 47px);
+  color: var(--red);
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.letter-paper h1 span,
+.signature span {
   display: block;
+  color: var(--forest);
 }
-.inner-picture .town {
-  visibility: hidden;
+.medium-name .letter-paper h1 span {
+  font-size: 0.83em;
+}
+.long-name .letter-paper h1 span {
+  font-size: 0.65em;
+}
+.letter-paper p {
+  font: clamp(17px, 2.1vw, 22px)/1.35 var(--serif);
+  max-width: 31ch;
+  text-wrap: balance;
+}
+.letter-paper .signature {
+  font: italic clamp(17px, 2.1vw, 22px)/1.25 var(--serif);
+}
+.signature span {
+  font: clamp(23px, 3vw, 34px)/1.16 var(--display);
+  color: var(--red);
+}
+.inner-picture {
+  width: 100%;
+  aspect-ratio: 1.43;
+  position: relative;
+  box-shadow:
+    0 0 0 3px #fffcf6,
+    0 0 0 4px #c7a76f,
+    0 2px 6px #6e512a80;
+}
+.village-print .primary {
+  text-wrap: balance;
+  max-width: 100%;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .open-card {
+    width: min(100%, 460px);
+    grid-template-columns: minmax(0, 1fr);
+    --inset: clamp(19px, 5.8vw, 28px);
+    --sprig: clamp(39px, 11vw, 55px);
+  }
+  .letter-paper {
+    border-radius: 9px 9px 0 0;
+    background:
+      linear-gradient(to top, #98662330, transparent 8%),
+      radial-gradient(ellipse, #fffcf2, var(--paper));
+    padding: calc(var(--inset) + 5px) var(--inset) var(--inset);
+    gap: clamp(6px, 1.45svh, 14px);
+  }
+  .letter-paper::after {
+    border-image-width: var(--sprig) var(--sprig) 0;
+  }
+  .letter-paper h1 {
+    font-size: clamp(26px, 4.4svh, 37px);
+  }
+  .letter-paper p {
+    font-size: clamp(16px, 2.48svh, 20px);
+  }
+  .signature span {
+    font-size: clamp(22px, 3.5svh, 30px);
+  }
+  .village-print {
+    border-radius: 0 0 9px 9px;
+    background:
+      linear-gradient(to bottom, #6f43183b, transparent 7%), var(--paper);
+    padding-bottom: calc(var(--inset) + 5px);
+    gap: clamp(12px, 2.4svh, 22px);
+  }
+  .village-print::after {
+    border-image-width: 0 var(--sprig) var(--sprig);
+  }
+  .inner-picture {
+    aspect-ratio: 1.53;
+    max-height: 29svh;
+  }
+}
+@media (max-height: 675px) and (orientation: portrait) {
+  .open-card {
+    --inset: 18px;
+  }
+  .letter-paper {
+    gap: 6px;
+  }
+  .letter-paper h1 {
+    font-size: 26px;
+  }
+  .letter-paper p {
+    font-size: 16px;
+  }
+  .letter-paper .signature {
+    font-size: 16px;
+  }
+  .inner-picture {
+    max-height: 25svh;
+  }
+  .village-print {
+    gap: 13px;
+  }
+  .village-print .primary {
+    font-size: 17px;
+    min-height: 44px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .open-card {
+    width: min(100%, 780px);
+    --inset: clamp(16px, 5svh, 26px);
+    --sprig: clamp(32px, 9svh, 42px);
+  }
+  .letter-paper {
+    gap: clamp(5px, 2svh, 10px);
+  }
+  .letter-paper h1 {
+    font-size: clamp(22px, 7.4svh, 32px);
+  }
+  .letter-paper p,
+  .letter-paper .signature {
+    font-size: clamp(15px, 4.2svh, 18px);
+    line-height: 1.2;
+  }
+  .signature span {
+    font-size: clamp(21px, 5.8svh, 27px);
+  }
+  .inner-picture {
+    max-height: 42svh;
+  }
+  .village-print {
+    gap: 14px;
+  }
+  .village-print .primary {
+    font-size: 16px;
+    min-height: 44px;
+  }
+}
+.village-page.arriving {
   position: fixed;
-  height: 100dvh;
+  z-index: 3;
 }
-.unfolding .inner-picture .town {
-  visibility: visible;
+.arriving :is(.map-title, .door-sign) {
+  display: none;
 }
 .town {
   position: absolute;
@@ -744,29 +902,6 @@ h2 {
 }
 .map-title h1 {
   font-size: clamp(min(9vw, 34px), 6vw, 72px);
-}
-.map-foot {
-  position: absolute;
-  bottom: var(--safe-bottom);
-  left: 50%;
-  transform: translateX(-50%);
-  text-align: center;
-  width: max-content;
-  max-width: 95%;
-}
-.map-caption {
-  background: #fff5de;
-  border: 1px solid var(--forest);
-  border-radius: 9px;
-  box-shadow:
-    inset 0 0 0 3px #fff5de,
-    inset 0 0 0 4px #cb9c59,
-    0 2px 4px #4b342736;
-  color: var(--ink);
-  padding: 10px 17px;
-  text-align: center;
-  text-wrap: balance;
-  font: 16px/1.3 var(--serif);
 }
 .module {
   isolation: isolate;
@@ -1131,7 +1266,18 @@ h2 {
   max-width: 260px;
 }
 #mute {
-  min-width: 104px;
+  width: 48px;
+  flex: none;
+  padding: 6px;
+}
+#mute[aria-pressed="true"] .slash,
+#mute[aria-pressed="false"] .waves {
+  display: none;
+}
+#mute .slash {
+  stroke: var(--red);
+  stroke-width: 2.5;
+  filter: drop-shadow(-1px 1px 0 var(--paper));
 }
 .music {
   position: relative;
@@ -1197,21 +1343,23 @@ h2 {
   margin-inline: calc(-1 * clamp(16px, 4vw, 65px));
   overflow: hidden;
 }
-/* In the stacked layout the avatar stands above the controls. Bring the
-   painted floor up to the feet and keep it visible during a jump. */
+/* A short phone needs a little extra floor below the rehearsal stage. */
 @media (aspect-ratio < 6/5) {
-  .play-module.room-ballet .backdrop {
-    top: auto;
-    height: 145%;
-  }
+  .game-module.room-ballet .backdrop,
   .rehearsal .backdrop {
     top: auto;
     min-height: calc(690px + 3 * var(--safe-bottom));
   }
-  .play-module.room-ballet .backdrop img,
+  .game-module.room-ballet .backdrop {
+    min-height: calc(742px + 3 * var(--safe-bottom));
+  }
+  .game-module.room-ballet .backdrop img,
   .rehearsal .backdrop img {
     object-position: center bottom;
   }
+}
+.play-module.room-ballet .backdrop img {
+  object-position: center 28%;
 }
 .doll.airborne {
   aspect-ratio: 216/266;
@@ -1265,7 +1413,7 @@ h2 {
     font-size: 14px;
   }
 }
-.ballet .doll {
+.arena.ballet .doll {
   bottom: 47%;
   height: 53%;
 }
@@ -1390,7 +1538,7 @@ h2 {
     inset: 0 3% 0 46%;
     width: min(49%, 570px);
   }
-  .ballet .doll {
+  .arena.ballet .doll {
     left: 23%;
     bottom: 0;
     height: 100%;
@@ -1502,45 +1650,6 @@ h2 {
   text-align: center;
   padding: calc(var(--safe-top) + 52px) 14px var(--safe-bottom);
   overflow: auto;
-}
-.letter-paper {
-  --corner: clamp(56px, 10vw, 84px);
-  margin: auto;
-  display: grid;
-  gap: 13px;
-  justify-items: center;
-  width: min(100%, 530px);
-  min-width: 0;
-  padding: clamp(31px, 6vw, 54px) clamp(29px, 6vw, 46px);
-}
-.mini-landscape {
-  position: relative;
-  width: 94%;
-  aspect-ratio: 1.8;
-  max-height: 30dvh;
-  border: 1px solid #c19b68;
-  box-shadow:
-    0 0 0 3px var(--paper),
-    0 0 0 4px #d7bc82;
-}
-.letter-paper h1 {
-  font-size: clamp(30px, 5vw, 46px);
-  overflow-wrap: anywhere;
-}
-.letter-paper.medium-name h1 {
-  font-size: clamp(25px, 4vw, 36px);
-}
-.letter-paper.long-name h1 {
-  font-size: clamp(20px, 3.5vw, 30px);
-}
-.letter-paper p {
-  font: 19px/1.38 var(--serif);
-  max-width: 36ch;
-  text-wrap: pretty;
-}
-.letter-paper .signature {
-  font: clamp(27px, 6vw, 39px)/1.2 var(--display);
-  color: var(--red);
 }
 dialog {
   position: fixed;
@@ -1745,10 +1854,6 @@ dialog::backdrop {
     margin-top: 10px;
     gap: 10px;
   }
-  .map-caption {
-    font-size: 15px;
-    padding: 9px 12px;
-  }
   .tabs {
     grid-template-columns: 0.83fr 0.93fr 0.97fr 0.88fr 1.4fr;
   }
@@ -1764,19 +1869,11 @@ dialog::backdrop {
     padding: 22px 19px 17px;
     --corner: 38px;
   }
-  .game-brief p,
-  .letter-paper p {
+  .game-brief p {
     font-size: 16px;
-  }
-  #mute {
-    min-width: 91px;
   }
   .drawer-paper {
     padding-inline: 18px;
-  }
-  .letter-paper {
-    gap: 10px;
-    padding: 30px 23px;
   }
 }
 @media (max-height: 540px) and (orientation: landscape) {
@@ -1880,24 +1977,6 @@ dialog::backdrop {
   }
   .map-title h1 {
     font-size: 32px;
-  }
-  .map-caption {
-    padding: 7px 13px;
-  }
-  .letter-paper {
-    width: min(100%, 700px);
-    grid-template-columns: 1fr 1fr;
-    gap: 7px 20px;
-    align-items: center;
-    --corner: 50px;
-    padding: 22px 25px;
-  }
-  .mini-landscape {
-    grid-row: 1/5;
-    max-height: none;
-  }
-  .letter-paper .signature {
-    font-size: 26px;
   }
 }
 

@@ -1,5 +1,5 @@
 import { motionPlayer } from "./rig.js?v=leap";
-import { avatar, prepareAvatar } from "./art.js?v=leap";
+import { avatar, prepareAvatar } from "./art.js?v=christmas";
 import { tiles } from "./tiles.js?v=post";
 import { treats } from "./treats.js?v=post";
 
@@ -103,7 +103,7 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
     audioClock = false;
     stopAudio();
     origin = performance.now() - elapsed * 1000;
-    speak("Sound off", elapsed);
+    speak("Music unavailable", elapsed);
   }
   if (recording) listen(recording, "error", silent);
   function startAudio() {

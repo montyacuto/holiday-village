@@ -1,4 +1,4 @@
-import { waitForArt } from "./art.js?v=leap";
+import { waitForArt } from "./art.js?v=christmas";
 import { pirouette } from "./pirouette.js?v=kicks";
 import { kicks } from "./kicks.js?v=kicks";
 
@@ -85,61 +85,139 @@ export async function openLetter(letter, card) {
   );
 }
 
-export async function unfoldCard(card) {
+// Swing the cover to the fold, then let the written side settle flat.
+// Small portrait screens open upwards so both halves remain readable.
+export async function unfoldCard(card, spread) {
   if (reduced.matches) return;
-  const frame = card.querySelector(".inner-picture");
-  const picture = frame.querySelector(".town");
-  const cover = card.querySelector(".card-cover");
-  const bounds = frame.getBoundingClientRect();
-  const view = picture.getBoundingClientRect();
-  // Lay out the actual full-screen composition once. Only its transform changes,
-  // so the buildings never jump through a container breakpoint during the zoom.
-  const x = bounds.left + bounds.width / 2 - view.width / 2;
-  const y = bounds.top + bounds.height / 2 - view.height / 2;
-  const scale = Math.min(
-    bounds.width / view.width,
-    bounds.height / view.height,
-  );
-  picture.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
-  fadeOut([card.querySelector("p")], 140);
-  await waitForArt(picture);
-  if (!card.isConnected || reduced.matches) return;
-  card.classList.add("unfolding");
-  // Turn one paper surface and swap its faces while it is edge-on.
+  const cover = card.querySelector(".folded-card");
+  const front = cover.getBoundingClientRect();
+  const message = spread.querySelector(".letter-paper");
+  const print = spread.querySelector(".village-print");
+  const back = print.getBoundingClientRect();
+  const vertical = back.top > message.getBoundingClientRect().top + 1;
+  const hinge = vertical ? "center top" : "left center";
+  const dx =
+    back.left - front.left + (vertical ? (back.width - front.width) / 2 : 0);
+  const dy =
+    back.top - front.top + (vertical ? 0 : (back.height - front.height) / 2);
+  const scale = (w, h) => `scale(${w},${h})`;
+  const turn = vertical ? "rotateX" : "rotateY";
+  const edge = vertical ? 90 : -90;
+  fadeOut([card.querySelector("p")], 125);
+  const across = 330;
+  print.style.transformOrigin = cover.style.transformOrigin = hinge;
+  message.style.transformOrigin = vertical ? "center bottom" : "right center";
   move(
-    cover.querySelector(".card-reverse"),
-    [
-      { opacity: 0 },
-      { opacity: 0, offset: 0.5 },
-      { opacity: 1, offset: 0.5 },
-      { opacity: 1 },
-    ],
-    530,
-    { outgoing: true },
-  );
-  await move(
-    cover,
+    print,
     {
       transform: [
-        "perspective(1100px) rotateY(0deg)",
-        "perspective(1100px) rotateY(-90deg)",
-        "perspective(1100px) rotateY(-166deg)",
+        `translate(${-dx}px,${-dy}px) ${scale(front.width / back.width, front.height / back.height)}`,
+        "none",
       ],
     },
-    530,
+    across,
+  );
+  move(
+    cover,
+    {
+      opacity: [1, 1, 1, 1, 0],
+      transform: [
+        `translate(0,0) scale(1,1) perspective(1200px) ${turn}(0deg)`,
+        `translate(${dx}px,${dy}px) ${scale(back.width / front.width, back.height / front.height)} perspective(1200px) ${turn}(${edge}deg)`,
+      ],
+    },
+    across,
     { outgoing: true },
   );
-  if (!card.isConnected || reduced.matches) return;
-  picture.style.zIndex = "4";
   await move(
-    picture,
-    { transform: [picture.style.transform, "translate(0,0) scale(1)"] },
-    650,
-    { outgoing: true },
+    message,
+    {
+      opacity: [0, 1, 1, 1, 1],
+      transform: [
+        `perspective(1200px) ${turn}(${-edge}deg)`,
+        `perspective(1200px) ${turn}(0deg)`,
+      ],
+    },
+    390,
+    { delay: across },
   );
 }
 
-const labels = ".map-title,.map-foot,.door-sign";
+// Use the destination layout throughout the zoom. Move the individual
+// paintings from their printed positions so a wide illustration can
+// open onto a tall village without stretching any of the buildings.
+export async function zoomVillage(spread, view) {
+  view.classList.add("arriving");
+  if (reduced.matches) return;
+  view.hidden = true;
+  await waitForArt(view);
+  if (!view.isConnected || reduced.matches) return;
+  view.hidden = false;
+  const print = spread.querySelector(".inner-picture .town");
+  const town = view.querySelector(".town");
+  const src = print.getBoundingClientRect(),
+    dest = town.getBoundingClientRect();
+  const duration = 740;
+  const dx = src.left + src.width / 2 - dest.width / 2;
+  const dy = src.top + src.height / 2 - dest.height / 2;
+  const ratio = Math.max(src.width / dest.width, src.height / dest.height);
+  const sky = town.querySelector(".backdrop");
+  const skyFrom = `translate(${dx}px,${dy}px) scale(${ratio})`;
+  // Crossfade the wide and portrait valleys while the shop fronts travel.
+  const valley = print.querySelector(".valley").cloneNode();
+  valley.style.backgroundImage = getComputedStyle(
+    print.querySelector(".valley"),
+  ).backgroundImage;
+  valley.style.width = src.width + "px";
+  valley.style.height = src.height + "px";
+  valley.style.transformOrigin = "top left";
+  town.prepend(valley);
+  const fill = Math.max(dest.width / src.width, dest.height / src.height);
+  move(
+    valley,
+    {
+      transform: [
+        `translate(${src.left}px,${src.top}px) scale(1)`,
+        `translate(${(dest.width - src.width * fill) / 2}px,${(dest.height - src.height * fill) / 2}px) scale(${fill})`,
+      ],
+    },
+    duration,
+    { outgoing: true },
+  );
+  move(sky, { opacity: [0, 1, 1], transform: [skyFrom, "none"] }, duration);
+  const originals = print.querySelectorAll(".facade");
+  for (const [i, node] of town.querySelectorAll(".facade").entries()) {
+    const a = originals[i].getBoundingClientRect(),
+      b = node.getBoundingClientRect();
+    const aspect = node.naturalWidth / node.naturalHeight || 1;
+    const height = (rect) => Math.min(rect.width / aspect, rect.height);
+    const x = a.left + a.width / 2 - b.left - b.width / 2;
+    node.style.transformOrigin = "center bottom";
+    move(
+      node,
+      {
+        transform: [
+          `translate(${x}px,${a.bottom - b.bottom}px) scale(${height(a) / height(b)})`,
+          "none",
+        ],
+      },
+      duration,
+    );
+  }
+  await move(
+    view,
+    {
+      clipPath: [
+        `inset(${src.top}px ${dest.right - src.right}px ${dest.bottom - src.bottom}px ${src.left}px)`,
+        "inset(0px)",
+      ],
+    },
+    duration,
+  );
+  valley.remove();
+}
+
+const labels = ".map-title,.door-sign";
 export function showMapLabels(view) {
   if (reduced.matches) return;
   for (const node of view.querySelectorAll(labels))

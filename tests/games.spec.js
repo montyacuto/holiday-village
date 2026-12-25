@@ -25,7 +25,11 @@ async function enter(page, id, sound = false) {
 async function open(page, id) {
   await page.locator(".env-open").click();
   await page.locator(".folded-card").click();
-  await page.locator("[data-door=" + id + "]").click();
+  await page.locator("#visit").click();
+  if (id !== "wardrobe") {
+    await page.locator("#back").click();
+    await page.locator("[data-door=" + id + "]").click();
+  }
   await expect(
     page.locator(id === "wardrobe" ? "#wear" : "#start"),
   ).toBeVisible();
@@ -48,7 +52,7 @@ test("muted play, replay and zero scores persist per song, leaving does not fini
   await click(page, "#pause");
   await click(page, "#leave");
   expect(await stats(page)).toEqual({});
-  await expect(page.locator("[data-door=post-office]")).toBeDisabled();
+  await expect(page.locator("[data-door=post-office]")).toBeEnabled();
   await click(page, "[data-door=ballet]");
   for (const song of [songs[2], songs[1], songs[0]]) {
     await chooser.selectOption(song.id);
@@ -59,7 +63,6 @@ test("muted play, replay and zero scores persist per song, leaving does not fini
     await page.clock.fastForward(1530);
     if (song.id === "march") await page.keyboard.press("d");
     await page.clock.fastForward(28600);
-    if (song.id === "flowers") await click(page, "#results");
     await expect(page.locator(".result-stats strong").last()).toHaveText(
       song.id === "march" ? "100" : "0",
     );
@@ -169,7 +172,6 @@ test("music drives the line through seeks, pause and resume on all three recordi
         .poll(() => file.evaluate((a) => a.currentTime))
         .toBeGreaterThan(saved);
     }
-    if (song === songs[0]) await page.locator("#results").click();
     await expect(page.locator("#again")).toBeVisible();
     await page.locator("#again").click();
   }
@@ -327,20 +329,21 @@ test("a treat rising through a fading swipe cannot score", async ({ page }) => {
   await expect(page.locator(".treat")).toHaveCount(2);
 });
 
-test("a zero-score Dojo round alone gives the wish, and Continue playing keeps ballet open", async ({
+test("a zero-score Dojo round goes to results and the Post Office returns to the map", async ({
   page,
 }) => {
   await enter(page, "dojang");
   await click(page, "#start");
   await page.clock.fastForward(30500);
-  await expect(page.locator(".letter-paper")).toContainText("For Willow,");
-  await expect(page.locator(".letter-paper")).toContainText("Merry Christmas!");
-  await expect(page.getByText("Return to the village")).toHaveCount(0);
-  await page.getByRole("button", { name: "Continue playing" }).click();
+  await expect(page.locator(".letter-paper")).toHaveCount(0);
+  await expect(page.locator(".result-stats strong").first()).toHaveText("0");
+  await page.getByRole("button", { name: "Return to the village" }).click();
   await expect(page.locator("[data-door=dojang]")).toHaveClass(/lit/);
   await expect(page.locator("[data-door=ballet]")).not.toHaveClass(/lit/);
   await click(page, "[data-door=post-office]");
-  await expect(page.locator(".letter-paper")).toContainText("For Willow,");
+  await expect(page.locator(".letter-paper")).toContainText(
+    "Merry Christmas, Willow!",
+  );
   await page.getByRole("button", { name: "Continue playing" }).click();
   await click(page, "[data-door=ballet]");
   await expect(page.locator("#song")).toBeVisible();
@@ -348,6 +351,8 @@ test("a zero-score Dojo round alone gives the wish, and Continue playing keeps b
   await page.reload();
   await page.locator(".env-open").click();
   await page.locator(".folded-card").click();
+  await page.locator("#visit").click();
+  await page.locator("#back").click();
   await expect(page.locator("[data-door=post-office]")).toBeEnabled();
   expect(await stats(page)).toEqual({ dojang: { plays: 1, best: 0 } });
 });
@@ -413,15 +418,14 @@ test("a stalled track can recover, then fall back to silent play from the same b
   await click(page, "#resume");
   await expect(page.locator("audio")).toHaveAttribute("src", /sugar-plum/);
   await page.clock.fastForward(4100);
-  await expect(page.locator("#feedback")).toHaveText("Sound off");
+  await expect(page.locator("#feedback")).toHaveText("Music unavailable");
   await page.clock.fastForward(690);
   await page.keyboard.press("j");
   await expect(page.locator("#points")).toHaveText("200");
   await page.clock.fastForward(28000);
-  await expect(page.locator(".letter-paper")).toBeVisible();
-  await click(page, "#results");
+  await expect(page.locator(".result-stats")).toBeVisible();
   await click(page, "#again");
-  await expect(page.locator("#mute")).toHaveText("Sound on");
+  await expect(page.locator("#mute")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("selecting the current recipient keeps a paused round and its score", async ({
@@ -453,6 +457,7 @@ test("finishing a round in a stale tab keeps newer scores, outfits and recipient
   await other.emulateMedia({ reducedMotion: "reduce" });
   await other.goto("./");
   await open(other, "wardrobe");
+  await click(other, 'button[data-field="top"]');
   await other.getByRole("button", { name: "Star tee", exact: true }).click();
   await click(other, "#wear");
   await click(other, "[data-door=ballet]");

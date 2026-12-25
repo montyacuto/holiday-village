@@ -1,6 +1,6 @@
 import { outfits, clothes } from "./wardrobe.js?v=post";
 import { normalizeLook } from "./rules.js?v=post";
-import { prepareAvatar, scenery, waitForArt } from "./art.js?v=leap";
+import { prepareAvatar, scenery, waitForArt } from "./art.js?v=christmas";
 import { clips, sampleMotion, motionPlayer } from "./rig.js?v=leap";
 
 export const rehearsalMarkup = `<section class="module rehearsal room-ballet">
