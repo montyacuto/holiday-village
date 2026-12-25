@@ -24,6 +24,17 @@ export const buildings = [
 ];
 export const closet = {
   skin: ["Honey", "Porcelain", "Golden", "Umber", "Espresso"],
+  eye: ["Brown", "Hazel", "Green", "Blue", "Grey"],
+  hairColor: [
+    "Espresso",
+    "Chestnut",
+    "Auburn",
+    "Strawberry blonde",
+    "Golden blonde",
+    "Teal",
+    "Blue",
+    "Lilac",
+  ],
   hair: ["Loose waves", "High bun", "Cropped", "Coils"],
   top: ["Ballet wrap", "Striped knit", "Dojang jacket", "Star tee"],
   bottom: ["Tulle skirt", "Plaid skirt", "Wide trousers"],
@@ -32,12 +43,28 @@ export const closet = {
 };
 export const defaultLook = {
   skin: 0,
+  eye: 0,
+  hairColor: 0,
   hair: 0,
   top: 0,
   bottom: 0,
   feet: 0,
   accessory: 0,
 };
+export function normalizeLook(look = {}) {
+  const defaults = { ...defaultLook, hairColor: look?.hair === 2 ? 1 : 0 };
+  return Object.fromEntries(
+    Object.entries(closet).map(([key, choices]) => {
+      const value = look?.[key];
+      return [
+        key,
+        Number.isInteger(value) && value >= 0 && value < choices.length
+          ? value
+          : defaults[key],
+      ];
+    }),
+  );
+}
 export function newRecipient(name, id) {
   return { id, name, look: { ...defaultLook }, dressed: false, rounds: {} };
 }

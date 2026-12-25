@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   newRecipient,
+  normalizeLook,
+  defaultLook,
   finishRound,
   finishedVillage,
   balletHit,
@@ -47,4 +49,20 @@ test("swipe must travel through a pad in its indicated direction", () => {
   assert.equal(crossPad(a, b, pad, 20, "left"), false);
   assert.equal(crossPad(b, b, pad, 20, "down"), false);
   assert.equal(crossPad(a, b, { x: 50, y: 100 }, 20, "right"), false);
+});
+
+test("legacy looks acquire independent color choices", () => {
+  assert.deepEqual(normalizeLook(null), defaultLook);
+  assert.deepEqual(normalizeLook({ hair: 2, feet: 2 }), {
+    ...defaultLook,
+    hair: 2,
+    hairColor: 1,
+    feet: 2,
+  });
+  assert.deepEqual(normalizeLook({ hair: 2, hairColor: 0, eye: 3, skin: 9 }), {
+    ...defaultLook,
+    hair: 2,
+    hairColor: 0,
+    eye: 3,
+  });
 });

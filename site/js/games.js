@@ -1,5 +1,5 @@
-import { avatar } from "./art.js?v=illustrated";
-import { balletHit, heldLongEnough, crossPad } from "./rules.js";
+import { avatar } from "./art.js?v=atelier";
+import { balletHit, heldLongEnough, crossPad } from "./rules.js?v=atelier";
 import { chart } from "./chart.js";
 
 const duration = 30;

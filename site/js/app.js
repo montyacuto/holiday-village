@@ -3,12 +3,18 @@ import {
   buildings,
   closet,
   newRecipient,
+  normalizeLook,
   cleanName,
   finishRound,
   finishedVillage,
-} from "./rules.js";
-import { town, avatar, choicePicture } from "./art.js?v=illustrated";
-import { playRound } from "./games.js?v=illustrated";
+} from "./rules.js?v=atelier";
+import {
+  town,
+  avatar,
+  choicePicture,
+  paintHairSample,
+} from "./art.js?v=atelier";
+import { playRound } from "./games.js?v=atelier";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -21,6 +27,8 @@ try {
 }
 if (!saved || !Array.isArray(saved.people))
   saved = { people: [], active: null, muted: false };
+for (const recipient of saved.people)
+  recipient.look = normalizeLook(recipient.look);
 let person = saved.people.find((p) => p.id === saved.active),
   stopRound,
   resizeArt,
@@ -183,8 +191,10 @@ function map(sourceRect = null) {
   bind("#wish", finale);
 }
 const labels = {
-  skin: "Skin",
-  hair: "Hair",
+  skin: "Skin tone",
+  eye: "Eye color",
+  hair: "Hair style",
+  hairColor: "Hair color",
   top: "Top",
   bottom: "Bottoms",
   feet: "Shoes",
@@ -194,7 +204,7 @@ function wardrobe() {
   let field = "top";
   const draft = { ...person.look };
   page(
-    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><h1>The wardrobe</h1><div class="closet-layout"><div class="dressing-floor"><div class="mirror"><canvas class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Clothing categories">${Object.entries(
+    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><h1>The wardrobe</h1><div class="closet-layout"><div class="dressing-floor"><div class="mirror"><canvas class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Avatar categories">${Object.entries(
       labels,
     )
       .map(
@@ -207,14 +217,29 @@ function wardrobe() {
     "wardrobe",
   );
   const options = app.querySelector(".options");
-  const draw = () => avatar(app.querySelector(".doll"), draft);
+  const draw = () =>
+    avatar(
+      app.querySelector(".doll"),
+      draft,
+      "stand",
+      ["skin", "eye", "hair", "hairColor"].includes(field),
+    );
   function choices() {
+    options.dataset.field = field;
     options.innerHTML = closet[field]
       .map(
         (n, i) =>
-          `<button aria-pressed="${draft[field] === i}" data-choice="${i}">${choicePicture(field, i, draft)}<span>${n}</span></button>`,
+          `<button aria-pressed="${draft[field] === i}" data-choice="${i}">${choicePicture(field, i)}<span>${n}</span></button>`,
       )
       .join("");
+    options
+      .querySelectorAll(".style-sample")
+      .forEach((canvas) =>
+        paintHairSample(canvas, {
+          ...draft,
+          hair: Number(canvas.dataset.hair),
+        }),
+      );
     options.querySelectorAll("button").forEach(
       (b) =>
         (b.onclick = () => {
@@ -237,6 +262,7 @@ function wardrobe() {
             tab.setAttribute("aria-pressed", String(tab === b)),
           );
         choices();
+        draw();
       }),
   );
   art(".doll", draw);

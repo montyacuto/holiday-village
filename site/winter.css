@@ -1336,3 +1336,38 @@ dialog::backdrop {
     width: 40%;
   }
 }
+
+.style-sample {
+  display: block;
+  width: 100%;
+  height: clamp(36px, 8dvh, 67px);
+  object-fit: contain;
+}
+.options[data-field="hairColor"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-bottom: 5px;
+  }
+  .tabs button {
+    padding: 3px;
+    min-height: 34px;
+  }
+  .closet-controls {
+    max-height: 49dvh;
+  }
+  .style-sample {
+    height: clamp(31px, 6.2dvh, 52px);
+  }
+  .options:has(.skin-swatch) button {
+    min-height: 46px;
+    gap: 3px;
+  }
+  .skin-swatch {
+    width: 20px;
+    height: 20px;
+  }
+}
