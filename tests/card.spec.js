@@ -3,7 +3,7 @@ import { chart } from "../site/js/chart.js";
 async function arrive(page, name = "River") {
   await page.goto("./");
   await page.getByLabel("Your name", { exact: true }).fill(name);
-  await page.getByRole("button", { name: "Address envelope" }).click();
+  await page.getByRole("button", { name: "Get my card" }).click();
   await openCard(page, name);
 }
 async function openCard(page, name) {
@@ -17,6 +17,80 @@ const menu = (page) =>
   page.getByRole("button", { name: "Recipients", exact: true }).click();
 const door = (page, id) =>
   page.locator('.map-door[data-door="' + id + '"]').click();
+
+test("card lettering, wardrobe labels and game directions fit a small phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await expect(
+    page.getByRole("heading", { name: "Who are you?" }),
+  ).toBeVisible();
+  const font = await page.evaluate(async () => {
+    const faces = await document.fonts.load('32px "Berkshire Swash"');
+    return faces.some((face) => face.status === "loaded");
+  });
+  expect(font).toBe(true);
+  await page
+    .getByLabel("Your name", { exact: true })
+    .fill("Alexandra Louise Grace Winter Wonderland");
+  await page.getByRole("button", { name: "Get my card" }).click();
+  const address = await page.locator(".address").boundingBox();
+  const seal = await page.locator(".seal").boundingBox();
+  expect(address.y + address.height).toBeLessThan(seal.y);
+  await page.getByRole("button", { name: /Open envelope/ }).click();
+  await expect(page.locator(".card-lettering em")).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Open holiday card" }).click();
+  await expect(page.locator(".map-caption")).toContainText("Wardrobe");
+  await door(page, "wardrobe");
+
+  // Even offscreen rows must contain their labels when the tray scrolls.
+  for (const tab of [
+    "Top",
+    "Bottoms",
+    "Hair color",
+    "Accessories",
+    "Outfits",
+  ]) {
+    await page.getByRole("button", { name: tab, exact: true }).click();
+    const overflow = await page
+      .locator(".options button span")
+      .evaluateAll((labels) =>
+        labels
+          .filter((label) => {
+            const text = label.getBoundingClientRect();
+            const tile = label.closest("button").getBoundingClientRect();
+            return (
+              text.bottom > tile.bottom ||
+              text.right > tile.right ||
+              label.scrollWidth > label.clientWidth + 1
+            );
+          })
+          .map((label) => label.textContent),
+      );
+    expect(overflow, tab).toEqual([]);
+  }
+  await page.getByRole("button", { name: "Enter the village" }).click();
+  await door(page, "ballet");
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const note = page.locator(".game-brief");
+    await expect(note).toBeInViewport({ ratio: 1 });
+    const box = await note.boundingBox();
+    const stage = await page.locator(".intro-stage").boundingBox();
+    expect(
+      stage.y + stage.height <= box.y || stage.x + stage.width <= box.x,
+    ).toBe(true);
+    await expect(
+      page.getByRole("button", { name: "Start dancing" }),
+    ).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("wardrobe and recipients persist independently through reloads", async ({
   page,
 }) => {
@@ -26,7 +100,7 @@ test("wardrobe and recipients persist independently through reloads", async ({
   await menu(page);
   await page.getByRole("button", { name: "New recipient" }).click();
   await page.getByLabel("Your name", { exact: true }).fill("Ash");
-  await page.getByRole("button", { name: "Address envelope" }).click();
+  await page.getByRole("button", { name: "Get my card" }).click();
   await openCard(page, "Ash");
   await expect(
     page.getByRole("button", { name: "Ballet wrap" }),
@@ -62,7 +136,7 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await page.getByRole("button", { name: "Start dancing" }).click();
   let position = 0;
   const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
-  const key = page.getByRole("button", { name: "Tap / hold" });
+  const key = page.getByRole("button", { name: "Tap or hold" });
   for (const cue of chart.slice(0, 4)) {
     const target = Math.round(cue.at * 1000);
     await page.clock.runFor(target - position);
@@ -87,9 +161,10 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await page.clock.fastForward(31000);
   await expect(
-    page.getByRole("heading", { name: "Take a bow." }),
+    page.getByRole("heading", { name: "Take a bow!" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back to village" }).click();
+  await expect(page.locator(".map-caption")).toContainText("Dojang");
   await door(page, "dojang");
   await page.getByRole("button", { name: "Start training" }).click();
   const pad = await page.locator(".pad").first().boundingBox();

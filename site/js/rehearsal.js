@@ -6,7 +6,7 @@ import { clips, sampleMotion } from "./rig.js?v=shoulders";
 export const rehearsalMarkup = `<section class="module rehearsal room-ballet">
   <header class="rehearsal-heading"><button class="back" id="leave-rehearsal"></button><h1>Dress rehearsal</h1></header>
   <div class="rehearsal-stage"><canvas class="doll" width="216" height="250" role="img" aria-label="Your avatar rehearsing"></canvas></div>
-  <div class="rehearsal-desk">
+  <div class="rehearsal-desk stationery">
     <div class="rehearsal-moves" role="group" aria-label="Movement">
       <button data-move="ballet">Ballet arm rise</button><button data-move="dojang">Dojang kick</button>
     </div>

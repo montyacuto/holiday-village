@@ -23,7 +23,7 @@ test("the envelope reveals a folded card that expands into the playable viewport
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("./");
   await page.getByLabel("Your name", { exact: true }).fill("Winter");
-  await page.getByRole("button", { name: "Address envelope" }).click();
+  await page.getByRole("button", { name: "Get my card" }).click();
   await page.getByRole("button", { name: "Open envelope for Winter" }).click();
   // Inspect the actual layers while the flap is open and the card is still tucked.
   await page.waitForFunction(
@@ -277,7 +277,7 @@ for (const room of ["ballet", "dojang"]) {
     await page.getByRole("button", { name: "New recipient" }).click();
     await expect(page.locator(".arrival, .game-module")).toHaveCount(0);
     await page.getByLabel("Your name", { exact: true }).fill("Robin");
-    await page.getByRole("button", { name: "Address envelope" }).click();
+    await page.getByRole("button", { name: "Get my card" }).click();
     await expect(
       page.getByRole("button", { name: "Open envelope for Robin" }),
     ).toBeVisible();

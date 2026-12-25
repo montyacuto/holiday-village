@@ -107,7 +107,7 @@ export function playRound(root, id, look, muted, onFinish, onLeave) {
         if (disposed || paused) return;
         audioClock = false;
         origin = performance.now() - elapsed * 1000;
-        speak("Visual timing on", elapsed);
+        speak("Sound unavailable. Follow the stars!", elapsed);
       });
   }
   function pause() {

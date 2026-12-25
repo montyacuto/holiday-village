@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="160" height="160" viewBox="0 0 160 160">
+  <defs>
+    <radialGradient id="berry" cx=".32" cy=".25" r=".75">
+      <stop stop-color="#e37b5d"/><stop offset=".45" stop-color="#b93c33"/><stop offset="1" stop-color="#79222a"/>
+    </radialGradient>
+    <g id="fir" fill="#245749">
+      <path d="M0 0Q13-9 38-4Q18-7 0 2Z"/>
+      <path d="M3 0Q5-9 12-12Q7-5 7-1M8-3Q13-12 19-12L12-3M15-5Q22-12 27-11L19-5M22-5Q30-10 34-8L27-5M30-5Q39-7 44-3L31-4"/>
+      <path fill="#4e8064" d="M4-1Q11 0 18 6Q9 4 4-1M11-4Q20-2 25 3Q18 2 11-4M19-5Q28-4 33 1Q25 0 19-5M27-5Q34-5 39-1Q32-1 27-5"/>
+    </g>
+    <g id="holly">
+      <use xlink:href="#fir" transform="translate(16 15) rotate(-1)"/>
+      <use xlink:href="#fir" transform="translate(15 16) rotate(91) scale(1 -1)"/>
+      <path fill="#184335" d="M14 14Q22 17 26 13Q25 20 35 19Q30 26 36 33Q27 29 23 35Q22 26 15 28Q19 22 14 14Z"/>
+      <path d="M17 17L32 30M24 24L29 23M25 25L25 30" stroke="#9bb174" fill="none" stroke-width="1.4"/>
+      <g fill="url(#berry)" stroke="#862a26" stroke-width=".8">
+        <circle cx="14" cy="19" r="5.2"/><circle cx="21" cy="13" r="5.3"/><circle cx="11" cy="10" r="5.5"/>
+      </g>
+      <g fill="#fff0c6"><circle cx="9" cy="8" r="1.55"/><circle cx="19" cy="11" r="1.4"/><circle cx="12" cy="17" r="1.15"/></g>
+      <path fill="#bd883c" d="M45 17Q46 24 51 24Q46 25 45 31Q44 25 39 24Q44 24 45 17ZM21 40Q22 45 26 45Q22 46 21 51Q20 46 16 45Q20 45 21 40Z"/>
+    </g>
+    <g id="lower" fill="none" stroke="#b38640" stroke-width="1.6">
+      <path d="M10 39Q9 23 26 26Q26 9 39 10"/>
+      <path d="M8 19L19 8M7 14L14 7"/>
+      <path fill="#22614f" stroke="none" d="M11 30Q12 16 23 14Q21 25 11 30M30 11Q16 12 14 23Q25 21 30 11"/>
+      <circle cx="19" cy="19" r="4" fill="url(#berry)" stroke="none"/>
+      <circle cx="32" cy="32" r="2.25" fill="#c4954e" stroke="none"/>
+    </g>
+  </defs>
+  <!-- The centre strips stretch. Each 60-unit corner keeps its proportions. -->
+  <rect x="3" y="3" width="154" height="154" rx="10" fill="none" stroke="#225448" stroke-width="3.5"/>
+  <rect x="10" y="10" width="140" height="140" rx="18" fill="none" stroke="#bb8d44" stroke-width="1.6"/>
+  <use xlink:href="#holly"/>
+  <use xlink:href="#holly" transform="translate(160 0) scale(-1 1)"/>
+  <use xlink:href="#lower" transform="translate(0 160) scale(1 -1)"/>
+  <use xlink:href="#lower" transform="translate(160 160) scale(-1)"/>
+</svg>
