@@ -593,7 +593,8 @@ h2 {
   font-size: 48px;
   line-height: 1;
 }
-.arrival:has(.pirouette) {
+.arrival:has(canvas) {
+  --edge: #f0c7ae80;
   grid-template-columns: 100%;
   background: radial-gradient(
     ellipse at 50% 46%,
@@ -603,16 +604,26 @@ h2 {
   );
   color: #66344a;
 }
-.arrival:has(.pirouette)::after {
+.arrival:has(.kicks) {
+  --edge: #a2ccc180;
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    #fffbe9 12%,
+    #deeee0 55%,
+    #78afac 115%
+  );
+  color: #194846;
+}
+.arrival:has(canvas)::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
     radial-gradient(ellipse 28% 15% at 50% 78%, #fff8dd50, transparent),
-    linear-gradient(90deg, #f0c7ae80, transparent 8% 92%, #f0c7ae80);
+    linear-gradient(90deg, var(--edge), transparent 8% 92%, var(--edge));
 }
-.arrival:has(.pirouette)::before {
+.arrival:has(canvas)::before {
   content: "";
   position: absolute;
   inset: max(12px, 2vmin);
@@ -625,30 +636,33 @@ h2 {
     auto no-repeat;
   opacity: 0.6;
 }
-.pirouette {
+.arrival canvas {
   position: relative;
   width: 100%;
   height: min(47dvh, 76vw, 436px);
   margin-top: 10dvh;
 }
-.pirouette + span {
+.arrival .kicks {
+  height: min(53dvh, 77vw, 480px);
+}
+.arrival canvas + span {
   position: relative;
   display: flex;
   align-items: center;
   gap: 13px;
 }
-.pirouette + span::before,
-.pirouette + span::after {
+.arrival canvas + span::before,
+.arrival canvas + span::after {
   content: "";
   width: 10vw;
   border-top: 1px solid #ac704086;
 }
 @media (max-height: 540px) {
-  .arrival:has(.pirouette)::before {
+  .arrival:has(canvas)::before {
     top: 50px;
     background: none;
   }
-  .arrival:has(.pirouette) {
+  .arrival:has(canvas) {
     gap: 6px;
   }
 }

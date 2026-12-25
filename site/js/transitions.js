@@ -1,5 +1,6 @@
 import { waitForArt } from "./art.js?v=pirouette";
-import { pirouette } from "./pirouette.js?v=pirouette";
+import { pirouette } from "./pirouette.js?v=kicks";
+import { kicks } from "./kicks.js?v=kicks";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const ease = "cubic-bezier(.32,.03,.2,1)";
@@ -170,15 +171,29 @@ function approach(view, door) {
   );
 }
 
+const entrances = {
+  ballet: { className: "pirouette", play: pirouette },
+  dojang: { className: "kicks", play: kicks },
+};
+
 export async function enterBuilding(app, view, door, painted) {
   const room = app.firstElementChild;
   room.inert = true;
   const ready = waitForArt(room, painted);
-  const ballet = door.dataset.door === "ballet" && !reduced.matches;
+  const entrance = !reduced.matches && entrances[door.dataset.door];
   const curtain = document.createElement("div");
   curtain.className = "arrival";
   curtain.setAttribute("role", "status");
-  curtain.innerHTML = `${ballet ? '<canvas class="pirouette" aria-hidden="true"></canvas>' : '<span class="snow-star" aria-hidden="true">✶</span>'}<span>Opening the ${door.textContent.replace(" ✓", "")}</span>`;
+  const art = document.createElement(entrance ? "canvas" : "span");
+  art.setAttribute("aria-hidden", "true");
+  if (entrance) art.className = entrance.className;
+  else {
+    art.className = "snow-star";
+    art.textContent = "✶";
+  }
+  const caption = document.createElement("span");
+  caption.textContent = "Opening the " + door.textContent.replace(" ✓", "");
+  curtain.append(art, caption);
   app.append(curtain);
   // Go straight into a cached room. Give a slow request its own fade.
   const reveal = async () => {
@@ -188,7 +203,7 @@ export async function enterBuilding(app, view, door, painted) {
       await move(curtain, { opacity: [1, 0] }, 220, { outgoing: true });
     curtain.remove();
   };
-  const complete = ballet ? null : reveal();
+  const complete = entrance ? null : reveal();
   if (!reduced.matches) {
     // Restore the outgoing map above the room for the duration of the push in.
     app.append(view);
@@ -196,8 +211,8 @@ export async function enterBuilding(app, view, door, painted) {
     if (!view.isConnected) return;
     view.remove();
   }
-  if (ballet) {
-    await pirouette(curtain.querySelector("canvas"));
+  if (entrance) {
+    await entrance.play(art);
     await reveal();
   } else await complete;
   room.inert = false;

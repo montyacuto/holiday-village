@@ -4,7 +4,7 @@ import {
   unfoldCard,
   showMapLabels,
   enterBuilding,
-} from "./transitions.js?v=pirouette";
+} from "./transitions.js?v=kicks";
 import {
   outfits,
   clothes,

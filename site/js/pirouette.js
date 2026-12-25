@@ -1,3 +1,5 @@
+import { oval, star, smooth, playSilhouette } from "./silhouette.js?v=kicks";
+
 // A small cut-paper dancer. Distances are in stage units with the supporting
 // pointe at (0,0). Project the limbs around the vertical axis of the turn.
 const { sin, cos, PI } = Math;
@@ -6,30 +8,6 @@ const ink = "#412238",
 const bodice = new Path2D(
   "M-5 -187 Q-3 -176 -8 -174 Q-23 -172 -16 -159 C-12 -149 -6 -141 -11 -130 Q-21 -112 0 -109 Q21 -112 11 -130 C6 -141 12 -149 16 -159 Q23 -172 8 -174 Q3 -176 5 -187Z",
 );
-const smooth = (t, a, b) => {
-  const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
-  return u * u * (3 - 2 * u);
-};
-
-function oval(c, x, y, rx, ry, color) {
-  c.fillStyle = color;
-  c.beginPath();
-  c.ellipse(x, y, rx, ry, 0, 0, 2 * PI);
-  c.fill();
-}
-function star(c, x, y, r, color) {
-  c.fillStyle = color;
-  c.beginPath();
-  c.moveTo(x, y - r);
-  for (const [dx, dy] of [
-    [1, 0],
-    [0, 1],
-    [-1, 0],
-    [0, -1],
-  ])
-    c.quadraticCurveTo(x, y, x + r * dx, y + r * dy);
-  c.fill();
-}
 
 // Taper each projected bone around its rounded joint. A second control
 // radius gives the calf an arch and narrows the arm down to the wrist.
@@ -222,28 +200,5 @@ function paint(c, width, height, t) {
 }
 
 export function pirouette(canvas) {
-  const c = canvas.getContext("2d");
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const density = Math.min(devicePixelRatio, 2);
-  return new Promise((resolve) => {
-    let start;
-    function frame(now) {
-      if (!canvas.isConnected || reduced.matches) return resolve();
-      start ??= now;
-      const t = Math.min(1, (now - start) / 1840);
-      const w = canvas.clientWidth,
-        h = canvas.clientHeight;
-      const pixels = Math.round(w * density),
-        rows = Math.round(h * density);
-      if (canvas.width !== pixels || canvas.height !== rows) {
-        canvas.width = pixels;
-        canvas.height = rows;
-      }
-      c.setTransform(density, 0, 0, density, 0, 0);
-      paint(c, w, h, t);
-      if (t < 1) requestAnimationFrame(frame);
-      else resolve();
-    }
-    requestAnimationFrame(frame);
-  });
+  return playSilhouette(canvas, 1840, paint);
 }

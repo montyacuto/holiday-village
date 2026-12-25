@@ -183,31 +183,103 @@ test("the dancer turns across the screen and waits for the portrait backdrop", a
   );
 });
 
-test("reduced motion skips the turns and a missing backdrop cannot lock the room", async ({
+test("two planted kicks lead into a jumping spin and a controlled landing", async ({
   page,
 }) => {
-  await dressedVillage(page);
-  await page.route("**/ballet-room*.webp", (route) => route.abort());
-  await page.locator("[data-door=ballet]").click();
-  await expect(page.locator(".pirouette, .village-page")).toHaveCount(0);
-  await page.getByRole("button", { name: "Village" }).click();
-  await expect(page.locator(".village-page")).toBeVisible();
-});
-
-test("changing recipients during the studio entrance cancels the old scene", async ({
-  page,
-}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await dressedVillage(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.locator("[data-door=ballet]").click();
+  await page.clock.install({ time: new Date("2026-12-25T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-12-25T12:00:01Z"));
+  await page.locator("[data-door=dojang]").click();
   await expect(page.locator(".village-page")).toHaveCount(0);
-  await expect(page.locator(".pirouette")).toBeVisible();
-  await page.locator("#menu").click();
-  await page.getByRole("button", { name: "New recipient" }).click();
-  await expect(page.locator(".arrival, .game-module")).toHaveCount(0);
-  await page.getByLabel("Your name", { exact: true }).fill("Robin");
-  await page.getByRole("button", { name: "Address envelope" }).click();
+  const canvas = page.locator(".kicks");
+  await expect(canvas).toBeVisible();
+  await expect(page.locator(".arrival")).toHaveText("Opening the Dojang");
+  await expect(page.locator(".game-module")).toHaveAttribute("inert", "");
+
+  // Sample just the dark cutout, ignoring the translucent shadow and gold
+  // accents. Measure in canvas heights so the check works on both displays.
+  let current = 0;
+  async function frame(at) {
+    await page.clock.runFor(at - current);
+    current = at;
+    return canvas.evaluate((node) => {
+      const { width: w, height: h } = node;
+      const data = node.getContext("2d").getImageData(0, 0, w, h).data;
+      let left = w,
+        right = 0,
+        top = h,
+        bottom = 0;
+      for (let y = 0; y < h; y += 2) {
+        for (let x = 0; x < w; x += 2) {
+          const i = (y * w + x) * 4;
+          if (data[i] > 80 || data[i + 3] < 200) continue;
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
+      }
+      if (!right || !left || right >= w - 2 || !top)
+        throw Error("Missing or clipped silhouette");
+      return {
+        width: (right - left) / h,
+        right: right / h,
+        bottom: bottom / h,
+      };
+    });
+  }
+  const knee = await frame(236);
+  const snap = await frame(364);
+  const folded = await frame(852);
+  const side = await frame(1000);
+  expect(snap.width).toBeGreaterThan(knee.width + 0.09);
+  expect(side.width).toBeGreaterThan(folded.width + 0.1);
+  expect(side.right).toBeGreaterThan(snap.right + 0.12);
+  const turn = await frame(1744);
+  const flying = await frame(1912);
+  expect(turn.bottom).toBeLessThan(0.69);
+  expect(flying.bottom).toBeLessThan(0.69);
+  expect(flying.width).toBeGreaterThan(turn.width + 0.25);
+  expect(flying.right).toBeGreaterThan(side.right + 0.12);
+  const landed = await frame(2370);
+  for (const grounded of [snap, side, landed])
+    expect(grounded.bottom).toBeCloseTo(0.92, 1);
+  await page.clock.resume();
+  await expect(page.locator(".arrival")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Open envelope for Robin" }),
+    page.getByRole("button", { name: "Start training" }),
   ).toBeVisible();
 });
+
+for (const room of ["ballet", "dojang"]) {
+  test(`reduced motion skips the ${room} entrance and a missing backdrop cannot lock the room`, async ({
+    page,
+  }) => {
+    await dressedVillage(page);
+    await page.route(`**/${room}-room*.webp`, (route) => route.abort());
+    await page.locator(`[data-door=${room}]`).click();
+    await expect(page.locator(".arrival canvas, .village-page")).toHaveCount(0);
+    await page.getByRole("button", { name: "Village" }).click();
+    await expect(page.locator(".village-page")).toBeVisible();
+  });
+
+  test(`changing recipients during the ${room} entrance cancels the old scene`, async ({
+    page,
+  }) => {
+    await dressedVillage(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.locator(`[data-door=${room}]`).click();
+    await expect(page.locator(".village-page")).toHaveCount(0);
+    await expect(page.locator(".arrival canvas")).toBeVisible();
+    await page.locator("#menu").click();
+    await page.getByRole("button", { name: "New recipient" }).click();
+    await expect(page.locator(".arrival, .game-module")).toHaveCount(0);
+    await page.getByLabel("Your name", { exact: true }).fill("Robin");
+    await page.getByRole("button", { name: "Address envelope" }).click();
+    await expect(
+      page.getByRole("button", { name: "Open envelope for Robin" }),
+    ).toBeVisible();
+  });
+}
