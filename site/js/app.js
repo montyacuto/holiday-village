@@ -1,0 +1,318 @@
+import {
+  KEY,
+  buildings,
+  closet,
+  newRecipient,
+  cleanName,
+  finishRound,
+  finishedVillage,
+} from "./rules.js";
+import { village, avatar } from "./art.js";
+import { playRound } from "./games.js";
+
+const app = document.querySelector("#app"),
+  menu = document.querySelector("#menu"),
+  drawer = document.querySelector("#recipients");
+let saved;
+try {
+  saved = JSON.parse(localStorage.getItem(KEY));
+} catch {
+  /* A new browser starts with an empty guest list. */
+}
+if (!saved || !Array.isArray(saved.people))
+  saved = { people: [], active: null, muted: false };
+let person = saved.people.find((p) => p.id === saved.active),
+  stopRound,
+  resizeArt,
+  animationTimer;
+const escape = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (ch) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        ch
+      ],
+  );
+const name = () => escape(person.name);
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(saved));
+  } catch {
+    document.querySelector("#notices").textContent =
+      "This browser can keep your card for this visit only.";
+  }
+}
+function page(html, scene) {
+  stopRound?.();
+  stopRound = null;
+  clearTimeout(animationTimer);
+  resizeArt?.disconnect();
+  resizeArt = null;
+  app.dataset.scene = scene;
+  app.innerHTML = html;
+  menu.hidden = !person;
+  app.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function art(selector, draw) {
+  resizeArt?.disconnect();
+  const canvas = app.querySelector(selector);
+  draw(canvas);
+  resizeArt = new ResizeObserver(() => draw(canvas));
+  resizeArt.observe(canvas.parentElement);
+}
+function bind(selector, click) {
+  app.querySelector(selector)?.addEventListener("click", click);
+}
+function backButton() {
+  return '<button class="back" id="back">‹ &nbsp; Village</button>';
+}
+function postcard() {
+  return '<figure class="postcard"><div class="print-frame"><canvas class="landscape" role="img" aria-label="A snowy village of three paper buildings beside a frozen pond"></canvas></div><figcaption><span>Winter Village</span><i aria-hidden="true">✶</i></figcaption></figure>';
+}
+function entry() {
+  page(
+    `<section class="entry spread"><div class="art-side">${postcard()}</div><div class="entry-body"><p class="rubric">A holiday card</p><h1>Who are you?</h1><p class="intro">Your name goes on the envelope.</p><form><label for="first-name">Your name</label><input id="first-name" name="recipient" autocomplete="off" maxlength="40" required placeholder="First name or nickname"><button class="primary" type="submit">Address envelope <span aria-hidden="true">✉</span></button></form>${person ? '<button class="text-button" id="cancel">Back to my card</button>' : ""}</div></section>`,
+    "entry",
+  );
+  art(".landscape", (c) => village(c));
+  bind("#cancel", envelope);
+  app.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    const input = app.querySelector("input"),
+      value = cleanName(input.value);
+    if (!value) {
+      input.setCustomValidity("Please enter a name.");
+      input.reportValidity();
+      input.oninput = () => input.setCustomValidity("");
+      return;
+    }
+    person = saved.people.find(
+      (p) => p.name.toLocaleLowerCase() === value.toLocaleLowerCase(),
+    );
+    if (!person) {
+      person = newRecipient(value, crypto.randomUUID());
+      saved.people.push(person);
+    }
+    saved.active = person.id;
+    save();
+    envelope();
+  };
+}
+function envelope() {
+  page(
+    `<section class="letter-view"><h1>Your holiday post</h1><button class="envelope" aria-label="Open envelope for ${name()}"><span class="postage" aria-hidden="true">✦</span><span class="address"><small>For</small>${name()}</span><span class="seal" aria-hidden="true">✶</span></button><p>Tap the envelope to open</p></section>`,
+    "envelope",
+  );
+  bind(".envelope", () => {
+    const el = app.querySelector(".envelope");
+    el.disabled = true;
+    el.classList.add("opened");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) greeting();
+    else animationTimer = setTimeout(greeting, 410);
+  });
+}
+function greeting() {
+  page(
+    `<article class="greeting letter-paper"><div class="mini-landscape"><canvas class="landscape" aria-hidden="true"></canvas></div><p class="rubric">From Winter Village</p><h1>Happy holidays,<br><em>${name()}!</em></h1><p>A little village is waiting for you. Come make it yours.</p><button class="primary" id="enter">${person.dressed ? "Visit the village" : "Open the wardrobe"}</button></article>`,
+    "greeting",
+  );
+  art(".landscape", (c) => village(c, person.rounds));
+  bind("#enter", () => (person.dressed ? map() : wardrobe()));
+}
+function map() {
+  page(
+    `<section class="village-page"><div class="section-title"><div><p class="rubric">${name()}’s card</p><h1>Winter Village</h1></div></div><div class="map-picture"><canvas class="landscape" aria-label="Winter Village map" role="img"></canvas><div class="map-doors">${buildings.map((b) => `<button class="map-door" data-door="${b.id}"><span>${b.name}${person.rounds[b.id] ? " ✓" : ""}</span></button>`).join("")}</div></div><p class="map-caption">${buildings.filter((b) => b.counts && person.rounds[b.id]).length} of ${buildings.filter((b) => b.counts).length} game windows lit</p>${finishedVillage(person) ? '<button class="primary finale-button" id="wish">Read your holiday wish</button>' : ""}</section>`,
+    "map",
+  );
+  art(".landscape", (c) => village(c, person.rounds));
+  app
+    .querySelectorAll("[data-door]")
+    .forEach(
+      (b) =>
+        (b.onclick = () =>
+          b.dataset.door === "wardrobe"
+            ? wardrobe()
+            : gameIntro(b.dataset.door)),
+    );
+  bind("#wish", finale);
+}
+const labels = {
+  skin: "Skin",
+  hair: "Hair",
+  top: "Top",
+  bottom: "Bottoms",
+  feet: "Shoes",
+  accessory: "Accessory",
+};
+function wardrobe() {
+  let field = "top";
+  const draft = { ...person.look };
+  page(
+    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><h1>The wardrobe</h1><div class="closet-layout"><div class="mirror"><canvas class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Clothing categories">${Object.entries(
+      labels,
+    )
+      .map(
+        ([id, label]) =>
+          `<button data-field="${id}" aria-pressed="${id === field}">${label}</button>`,
+      )
+      .join(
+        "",
+      )}</div><div class="options" role="group" aria-label="Choices"></div><button class="primary" id="wear">Enter the village</button></div></div></section>`,
+    "wardrobe",
+  );
+  const options = app.querySelector(".options");
+  const draw = () => avatar(app.querySelector(".doll"), draft);
+  function choices() {
+    options.innerHTML = closet[field]
+      .map(
+        (n, i) =>
+          `<button aria-pressed="${draft[field] === i}" data-choice="${i}">${n}</button>`,
+      )
+      .join("");
+    options.querySelectorAll("button").forEach(
+      (b) =>
+        (b.onclick = () => {
+          draft[field] = Number(b.dataset.choice);
+          choices();
+          draw();
+          options
+            .querySelector("[aria-pressed=true]")
+            .focus({ preventScroll: true });
+        }),
+    );
+  }
+  app.querySelectorAll("[data-field]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        field = b.dataset.field;
+        app
+          .querySelectorAll("[data-field]")
+          .forEach((tab) =>
+            tab.setAttribute("aria-pressed", String(tab === b)),
+          );
+        choices();
+      }),
+  );
+  art(".doll", draw);
+  choices();
+  bind("#wear", () => {
+    person.look = draft;
+    person.dressed = true;
+    save();
+    map();
+  });
+  bind("#back", map);
+}
+const studio = {
+  ballet: {
+    title: "Ballet Studio",
+    kicker: "Rhythm game",
+    instruction:
+      "Tap as a star reaches the line. For a long ribbon, hold until its tail passes.",
+    start: "Start dancing",
+  },
+  dojang: {
+    title: "Dojang",
+    kicker: "Swipe game",
+    instruction:
+      "Swipe across each moving pad in the direction of its arrow. Catch a row in one stroke for a combo.",
+    start: "Start training",
+  },
+};
+function gameIntro(id) {
+  const g = studio[id],
+    stats = person.rounds[id];
+  page(
+    `<section class="module game-module">${backButton()}<p class="rubric">${g.kicker}</p><h1>${g.title}</h1><div class="intro-stage ${id}"><div class="stage-decoration" aria-hidden="true"></div><canvas class="doll" aria-label="Your avatar ready to play" role="img"></canvas></div><div class="game-brief"><p>${g.instruction}</p><div class="brief-actions"><button class="primary" id="start">${g.start}</button>${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}</div><small>30 seconds${stats ? " · Personal best " + stats.best : ""}</small></div></section>`,
+    "game-intro",
+  );
+  art(".doll", (c) =>
+    avatar(c, person.look, id === "ballet" ? "dance" : "kick"),
+  );
+  bind("#back", map);
+  const mute = app.querySelector("#mute");
+  if (mute) {
+    const label = () =>
+      (mute.textContent = saved.muted ? "Sound off" : "Sound on");
+    label();
+    mute.onclick = () => {
+      saved.muted = !saved.muted;
+      save();
+      label();
+    };
+  }
+  bind("#start", () => game(id));
+}
+function game(id) {
+  const g = studio[id];
+  page(
+    `<section class="module play-module"><div class="game-top"><h1>${g.title}</h1><button id="pause" class="secondary">Pause</button></div><div class="scorebar"><span><b id="points">0</b> points</span><span id="clock">30s</span></div><div id="arena" class="arena ${id}" aria-label="${g.title} play area"><div class="stage-decoration" aria-hidden="true"></div><canvas class="doll" role="img" aria-label="Your avatar"></canvas><div id="targets"></div><output id="feedback"></output></div>${id === "ballet" ? '<div class="lane" aria-hidden="true"><div class="strike-line"></div><div id="cues"></div></div><button class="dance-key" id="dance-key">Tap / hold</button>' : '<p class="play-hint">Follow the arrows with your finger.</p>'}<div class="pause-panel" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button id="leave" class="text-button">Leave round</button></div></section>`,
+    "round",
+  );
+  stopRound = playRound(
+    app,
+    id,
+    person.look,
+    saved.muted,
+    (score) => {
+      const wasComplete = finishedVillage(person);
+      finishRound(person, id, score);
+      save();
+      result(id, score, !wasComplete && finishedVillage(person));
+    },
+    map,
+  );
+}
+function result(id, score, unlocked) {
+  page(
+    `<section class="module result"><p class="rubric">${studio[id].title}</p><h1>${id === "ballet" ? "Take a bow." : "Nice round."}</h1><div class="result-doll"><canvas class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div><div class="result-stats"><div><strong>${score}</strong><span>Round score</span></div><div><strong>${person.rounds[id].best}</strong><span>Personal best</span></div></div><button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button><button class="text-button" id="again">Play again</button></section>`,
+    "result",
+  );
+  art(".doll", (c) => avatar(c, person.look, id === "ballet" ? "bow" : "kick"));
+  bind("#next", unlocked ? finale : map);
+  bind("#again", () => gameIntro(id));
+}
+function finale() {
+  page(
+    `<article class="greeting letter-paper finale"><div class="mini-landscape"><canvas class="landscape" aria-hidden="true"></canvas></div><p class="rubric">A holiday wish</p><h1>For ${name()},</h1><p>May the new year bring you a song you can dance to, a challenge worth a second try, and plenty of room to be yourself.</p><p class="signature">With love from Winter Village</p><button id="home" class="primary">Back to village</button></article>`,
+    "finale",
+  );
+  art(".landscape", (c) => village(c, person.rounds));
+  bind("#home", map);
+}
+menu.onclick = () => {
+  if (
+    app.dataset.scene === "round" &&
+    !app.querySelector(".pause-panel:not([hidden])")
+  )
+    app.querySelector("#pause").click();
+  const list = drawer.querySelector(".profile-list");
+  list.innerHTML = "";
+  for (const p of saved.people) {
+    const b = document.createElement("button");
+    b.textContent = p.name + (p.id === person.id ? " ✓" : "");
+    b.onclick = () => {
+      drawer.close();
+      person = p;
+      saved.active = p.id;
+      save();
+      envelope();
+    };
+    list.append(b);
+  }
+  drawer.showModal();
+};
+drawer.querySelector(".round-close").onclick = () => drawer.close();
+drawer.querySelector("#new-profile").onclick = () => {
+  drawer.close();
+  entry();
+};
+drawer.onclick = (e) => {
+  if (e.target === drawer) {
+    const r = drawer.getBoundingClientRect();
+    if (e.clientX > r.right || e.clientY > r.bottom) drawer.close();
+  }
+};
+if (person) envelope();
+else entry();
