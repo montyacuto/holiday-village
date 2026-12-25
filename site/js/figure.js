@@ -45,6 +45,8 @@ export function bareFoot(c, complexion) {
 // The display prints show the inside of an empty shoe. Remove just that
 // interior on the worn print, leaving the straps, binding and buckles intact.
 const insteps = {
+  "plum-shoes":
+    "M32 7 Q51 10 99 57 L154 99 L161 129 Q117 118 66 56 Q46 35 32 7Z",
   flats:
     "M84 135 L108 119 L120 123 L145 149 Q111 144 84 135Z M123 124 Q169 139 234 147 Q215 161 194 158 Q167 155 149 151Z",
   "mary-jane":

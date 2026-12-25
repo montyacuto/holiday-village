@@ -75,6 +75,8 @@ test("card lettering, wardrobe labels and game directions fit a small phone", as
     "Top",
     "Bottoms",
     "Hair color",
+    "Hair style",
+    "Shoes",
     "Accessories",
     "Outfits",
   ]) {

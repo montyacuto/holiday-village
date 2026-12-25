@@ -1,5 +1,5 @@
-import { path, stamp } from "./figure.js?v=shoulders";
-import { drawHead } from "./portrait.js?v=shoulders";
+import { path, stamp } from "./figure.js?v=encore";
+import { drawHead } from "./portrait.js?v=encore";
 
 // Garments have a back and a front. These paths are in the original
 // fabric's coordinates (0–1) so the neck itself can hide the back edge.
@@ -60,17 +60,18 @@ const chainBack =
   "M74.8 62.5 Q74.6 59.4 77.8 59 Q80 58.5 82.2 59 Q85.4 59.4 85.2 62.5";
 const chainFront =
   "M75.5 60.5 Q74.8 62 73.9 64.8 C73.7 68 78.3 75 80 76 C81.7 75 86.3 68 86.1 64.8 Q85.2 62 84.5 60.5";
-function goldChain(c, d) {
+function chain(c, d, silver) {
   c.save();
-  path(c, d, null, "#81592a", 0.73);
+  path(c, d, null, silver ? "#3b3749" : "#81592a", 0.73);
   c.setLineDash([0.42, 0.64]);
-  path(c, d, null, "#f8d68a", 0.52);
+  path(c, d, null, silver ? "#faf8ff" : "#f8d68a", 0.52);
   c.restore();
 }
 export function drawNeckBack(c, items) {
   const neck = items.neck;
   if (!neck) return;
-  if (neck.piece.art === "star-pendant") goldChain(c, chainBack);
+  if (neck.piece.art === "star-pendant" || neck.piece.art === "heart-lock")
+    chain(c, chainBack, neck.piece.art === "heart-lock");
   else if (necklines[neck.piece.art]) {
     if (neck.piece.art === "web-collar")
       path(
@@ -83,13 +84,16 @@ export function drawNeckBack(c, items) {
     neckPrint(c, neck, necklines[neck.piece.art], true);
   }
 }
-export function drawChestAccessories(c, items, top) {
+export function drawChestAccessories(c, items) {
   const neck = items.neck;
   if (neck?.image) {
-    if (neck.piece.art === "star-pendant") {
+    if (neck.piece.art === "heart-lock") {
+      chain(c, chainFront, true);
+      stamp(c, neck.image, 80, 75.4, 5.3, 7.5, 0.5, 0);
+    } else if (neck.piece.art === "star-pendant") {
       // Reuse the painted star and its bail. The chain's sides turn around
       // the neck; the display loop and clasp belong behind the wearer.
-      goldChain(c, chainFront);
+      chain(c, chainFront, false);
       const { width: w, height: h } = neck.image;
       c.drawImage(
         neck.image,
@@ -109,33 +113,47 @@ export function drawChestAccessories(c, items, top) {
   const pin = items.lapel;
   if (pin?.image) {
     const x = items.outer ? 90.9 : 89.1;
-    const y = top.sleeve ? 81.6 : 79.8;
-    stamp(c, pin.image, x, y, 5.1, 6.5);
+    if (pin.piece.art === "wing-pin") stamp(c, pin.image, x, 79.8, 8.5, 4.6);
+    else stamp(c, pin.image, x, 79.8, 5.1, 6.5);
   }
 }
 // Register each headpiece to the crown and the exposed temple of each hair
 // drawing. The bun sits above the hairline, while coils are wider at the sides.
-const crownFit = {
-  tiara: [
-    [80, 27.7, 29, 13.2],
-    [80, 30.2, 29.2, 13.2],
-    [80.4, 28.4, 29.2, 13.2],
-    [80, 27.9, 32.2, 14.3],
-  ],
-  "fern-band": [
-    [80, 35.1, 35.7, 22.6],
-    [80, 36, 32.4, 21.3],
-    [80, 35.1, 32.3, 21.9],
-    [80, 34.8, 38.2, 24.3],
-  ],
-};
+// Outside radius at temples, crown height, pin inset from center.
+const crownFit = [
+  [16.3, 24.3, 13.4],
+  [14.9, 28.2, 13.6],
+  [15.35, 24.8, 13.2],
+  [17.2, 23.2, 16.2],
+  [16, 23, 14.3],
+  [16.9, 24, 14.4],
+  [15.4, 24, 13.4],
+  [17.9, 23, 15.1],
+  [15.7, 23.6, 13.5],
+  [17.4, 23, 15.1],
+  [16.5, 25.5, 14.3],
+  [16, 24, 14.2],
+  [16, 24.5, 14.1],
+];
+function headband(c, image, radius, top) {
+  // Carry the arch around the temples and tuck both ends into the locks
+  // just above the ears. Only the forward-facing part of the band is visible.
+  const r = radius + 1.1;
+  c.save();
+  c.clip(
+    new Path2D(
+      `M50 15 H110 V47 L${80 + r} 46 Q${80 + r - 2} 42 ${80 + r - 6} 40 H${80 - r + 6} Q${80 - r + 2} 42 ${80 - r} 46 H50Z`,
+    ),
+  );
+  stamp(c, image, 80, top, 2 * r, 51 - top, 0.5, 0);
+  c.restore();
+}
 // An earmuff band and its pads have different attachment points. Fit the
 // band to the crown, then fit each pad to the ear rather than scaling the
 // entire product drawing to the hairline.
 function earmuffs(c, image, hair) {
   const [w, h] = [image.width, image.height];
-  const outer = [16.3, 14.9, 15.35, 17.2][hair];
-  const top = [24.3, 28.2, 24.8, 23.2][hair];
+  const [outer, top] = crownFit[hair];
   const span = (outer * 2) / 0.675;
   c.drawImage(image, 0, 0, w, h * 0.454, 80 - span / 2, top, span, 46.5 - top);
   c.drawImage(
@@ -161,12 +179,7 @@ function earmuffs(c, image, hair) {
     12.5,
   );
 }
-const pinMounts = [
-  [66.6, 38.1],
-  [66.4, 37.8],
-  [66.8, 37.7],
-  [63.8, 38.9],
-];
+
 function headPin(c, item, hair) {
   const id = item.piece.art;
   if (id === "pearl-pins" && hair === 1) {
@@ -177,10 +190,13 @@ function headPin(c, item, hair) {
     c.restore();
     return;
   }
-  const [x, y] = pinMounts[hair];
+  const x = 80 - crownFit[hair][2],
+    y = 38;
   const mirrored = id === "satin-rose";
   const sizes = {
     clips: [9.5, 6.7],
+    "pop-bow": [12.2, 11.2],
+    "star-pins": [10, 6],
     "moon-bow": [12.5, 10.3],
     "snow-pin": [9.3, 7.7],
     "satin-rose": [10.4, 10.3],
@@ -198,40 +214,44 @@ export function drawDressedHead(c, look, wig, items) {
   function underHair() {
     if (ears?.image) {
       // Studs lie at the painted earlobes. Long side locks can cover them.
-      stamp(c, ears.image, 67.3, 50.6, 4.5, 8, 0.5, 0.1);
-      stamp(c, ears.mate, 92.7, 50.6, 3.9, 9, 0.5, 0.1);
+      if (ears.piece.art === "bolt-earring") {
+        stamp(c, ears.image, 67.3, 50.6, 3.4, 9.8, 0.5, 0.1);
+        stamp(c, ears.image, 92.7, 50.6, 3.4, 9.8, 0.5, 0.1);
+      } else {
+        stamp(c, ears.image, 67.3, 50.6, 4.5, 8, 0.5, 0.1);
+        stamp(c, ears.mate, 92.7, 50.6, 3.9, 9, 0.5, 0.1);
+      }
     }
     if (glasses?.image) {
       path(
         c,
         "M67.8 45.3 Q66.8 44.5 65.6 45.4 M92.2 45.3 Q93.2 44.5 94.4 45.4",
         null,
-        "#a57d39",
+        glasses.piece.art === "cherry-glasses" ? "#91203a" : "#a57d39",
         0.74,
       );
       // The bridge is registered between the pupils; side arms pass under hair.
-      stamp(c, glasses.image, 80, 45.9, 26, 10.1);
+      if (glasses.piece.art === "cherry-glasses")
+        stamp(c, glasses.image, 80, 45.9, 26, 10.5);
+      else stamp(c, glasses.image, 80, 45.9, 26, 10.1);
     }
   }
   drawHead(c, look, wig, underHair, Boolean(items.pin));
   const crown = items.crown;
   if (crown?.image) {
+    const [radius, top] = crownFit[look.hair];
     if (crown.piece.art === "blush-earmuffs")
       earmuffs(c, crown.image, look.hair);
-    else stamp(c, crown.image, ...crownFit[crown.piece.art][look.hair]);
+    else if (crown.piece.art === "tiara")
+      stamp(c, crown.image, 80, top + 2.8, radius * 1.86, radius * 0.84);
+    else headband(c, crown.image, radius, top);
   }
   if (items.pin?.image) headPin(c, items.pin, look.hair);
 }
 export function drawHipAccessories(c, items, lower, top) {
   const item = items.hip;
   if (!item?.image) return;
-  const belt = top.sleeve
-    ? 104.7
-    : top.art === "jacket"
-      ? 101.7
-      : lower.trousers
-        ? 109.8
-        : 110.6;
+  const belt = top.art === "jacket" ? 101.7 : lower.trousers ? 109.8 : 110.6;
   if (item.piece.art === "chain") {
     stamp(c, item.image, 84.5, belt - 0.35, 20.6, 11.4, 0.5, 0);
   } else if (item.piece.art === "heart-purse") {
@@ -250,6 +270,8 @@ export function drawHipAccessories(c, items, lower, top) {
       0.41,
     );
     stamp(c, item.image, 90.8, belt + 8.8, 13.4, 13.3);
+  } else if (item.piece.art === "plaid-pouch") {
+    stamp(c, item.image, 91.4, belt - 0.85, 14.3, 15.7, 0.5, 0);
   } else if (item.piece.art === "gig-pouch") {
     stamp(c, item.image, 91.4, belt - 0.9, 14.5, 16.2, 0.5, 0);
   }
@@ -299,7 +321,7 @@ export function drawForearmAccessories(c, items, arm, i, coveredTo = 0) {
     const start = len * 0.14,
       end = len + 0.65;
     c.save();
-    // A long dobok sleeve or coat cuff can cover the upper gauntlet.
+    // A long coat cuff can cover the upper gauntlet.
     c.beginPath();
     c.rect(-8, Math.max(start, len * coveredTo - 0.2), 16, end - start + 1);
     c.clip();
@@ -343,7 +365,7 @@ export function drawLegAccessories(c, items, leg, i, lower, feet) {
   c.save();
   const len = onBone(c, knee, ankle);
   c.scale(i ? -1 : 1, 1);
-  const boots = feet.art === "boots" || feet.art === "figure-skate",
+  const boots = ["boots", "figure-skate", "pearl-boots"].includes(feet.art),
     start = len * 0.285,
     end = len - (boots ? 5.4 : 0.1);
   // The trouser cuff is tucked at mid-calf, where it meets the top ribbing.

@@ -201,7 +201,9 @@ test("weight transfers keep the supporting ankle fixed, then both feet clear the
 test("worn accessories migrate once, share compatible spots, and stay independent", async () => {
   const { wearOutfit, toggleAccessory, outfits } =
     await import("../site/js/wardrobe.js");
-  const old = normalizeLook({ top: 7, accessory: 4 });
+  const old = normalizeLook({ top: 7, bottom: 6, accessory: 4 });
+  assert.equal(old.top, 2);
+  assert.equal(old.bottom, 6);
   assert.deepEqual(old.accessories, ["tiara"]);
   assert.deepEqual(
     normalizeLook({ accessory: 4, accessories: [] }).accessories,
@@ -221,13 +223,12 @@ test("worn accessories migrate once, share compatible spots, and stay independen
     ["moon-bow", "wire-glasses"],
   );
   const dressed = wearOutfit(old, outfits[5]);
-  assert.deepEqual(dressed.accessories, ["tiara", "stud-cuff", "satin-rose"]);
+  assert.deepEqual(dressed.accessories, ["stud-cuff", "satin-rose"]);
   const withBeads = toggleAccessory(dressed.accessories, "friendship-beads");
   assert.ok(
     withBeads.includes("stud-cuff") && withBeads.includes("friendship-beads"),
   );
-  assert.deepEqual(toggleAccessory(withBeads, "tiara"), [
-    "stud-cuff",
+  assert.deepEqual(toggleAccessory(withBeads, "stud-cuff"), [
     "satin-rose",
     "friendship-beads",
   ]);
@@ -235,6 +236,33 @@ test("worn accessories migrate once, share compatible spots, and stay independen
   assert.deepEqual(old.accessories, ["tiara"]);
 });
 
+test("presets replace accessories, keep the portrait and survive a save", async () => {
+  const { clothes, outfits, wearOutfit } =
+    await import("../site/js/wardrobe.js");
+  const { complexions, dyes } = await import("../site/js/portrait.js");
+  assert.equal(closet.skin[defaultLook.skin], "Porcelain");
+  assert.equal(closet.skin.length, complexions.length);
+  assert.equal(closet.hairColor.length, dyes.length);
+  assert.ok(closet.hair.includes("Long with bangs"));
+  assert.ok(closet.hair.length >= 12);
+  const look = normalizeLook({
+    hair: 12,
+    hairColor: 13,
+    skin: 0,
+    eye: 2,
+    accessories: ["patch-vest", "pop-cuff", "clips", "wing-pin"],
+  });
+  for (const outfit of outfits) {
+    const next = wearOutfit(look, outfit);
+    assert.deepEqual(next, { ...look, ...outfit.pieces });
+    assert.deepEqual(normalizeLook(next), next);
+    assert.notEqual(next.accessories, outfit.pieces.accessories);
+    for (const slot of ["top", "bottom", "feet"])
+      assert.ok(clothes[slot][next[slot]]?.name);
+  }
+  const uniform = outfits.find((x) => x.name === "Dojo uniform").pieces;
+  assert.deepEqual(uniform, { top: 2, bottom: 6, feet: 5, accessories: [] });
+});
 test("the fifteen wardrobe designs can be worn as separate pieces and in coordinated outfits", async () => {
   const { clothes, outfits, wearOutfit } =
     await import("../site/js/wardrobe.js");
@@ -403,6 +431,10 @@ test("all village buildings and wardrobe pieces ship with the card", async () =>
   }
   for (const { facade, name } of buildings) check(facade, name);
   for (const piece of Object.values(clothes).flat()) {
+    if (piece.replacedBy !== undefined) {
+      assert.ok(clothes.top[piece.replacedBy].art);
+      continue;
+    }
     if (piece.art === null) continue; // Bare feet and no accessory
     check(piece.thumbnail ?? piece.art, piece.name);
     check(piece.sprite ?? piece.art, piece.name);

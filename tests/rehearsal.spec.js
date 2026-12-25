@@ -180,10 +180,10 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=christmas"),
+        await import("./js/art.js?v=encore"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
-      { defaultLook } = await import("./js/rules.js?v=post");
+      { defaultLook } = await import("./js/rules.js?v=encore");
     const issues = [];
     for (const [name, id] of [
       ["ballet", 0],
@@ -242,10 +242,10 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=christmas"),
+        await import("./js/art.js?v=encore"),
       { sampleMotion, skeleton } = await import("./js/rig.js?v=leap"),
-      { clothes } = await import("./js/wardrobe.js?v=post"),
-      { defaultLook } = await import("./js/rules.js?v=post");
+      { clothes } = await import("./js/wardrobe.js?v=encore"),
+      { defaultLook } = await import("./js/rules.js?v=encore");
     const canvas = document.createElement("canvas");
     canvas.style.width = "200px";
     document.body.append(canvas);
@@ -324,19 +324,20 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   expect(faults).toEqual([]);
 });
 
-test("both bracelets stay visible over arm warmers and follow the moving wrists", async ({
+test("bracelets stay visible over arm warmers and follow the moving wrists", async ({
   page,
 }) => {
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=christmas"),
+        await import("./js/art.js?v=encore"),
       { skeleton, sampleMotion } = await import("./js/rig.js?v=leap"),
-      { defaultLook } = await import("./js/rules.js?v=post");
+      { defaultLook } = await import("./js/rules.js?v=encore");
     const pieces = [
       ["zipper-warmers"],
       ["zipper-warmers", "stud-cuff"],
       ["zipper-warmers", "friendship-beads"],
+      ["zipper-warmers", "pop-cuff"],
     ];
     const figures = await Promise.all(
       pieces.map(async (accessories) => {
@@ -347,7 +348,7 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
           c,
           figure: await prepareAvatar(c, {
             ...defaultLook,
-            top: 7,
+            top: 2,
             hair: 2,
             accessories,
           }),
@@ -364,8 +365,8 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
           return c.getContext("2d").getImageData(0, 0, c.width, c.height);
         });
         const original = frames[0];
-        for (let i = 0; i < 2; i++) {
-          const [ax, ay] = r.arms[i].bones[2],
+        for (const [i, frame] of frames.slice(1).entries()) {
+          const [ax, ay] = r.arms[i === 0 ? 0 : 1].bones[2],
             x =
               80 +
               (ax - 80) * Math.cos(r.chest) -
@@ -378,12 +379,14 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
           let changed = 0,
             far = 0;
           for (let p = 0; p < original.data.length; p += 4) {
-            if (
-              Math.abs(original.data[p] - frames[i + 1].data[p]) +
-                Math.abs(original.data[p + 1] - frames[i + 1].data[p + 1]) <
-              18
-            )
-              continue;
+            // Compare visible color. Unpremultiplication magnifies tiny
+            // rounding differences in translucent WebKit edge pixels.
+            const difference = (channel) =>
+              Math.abs(
+                original.data[p + channel] * original.data[p + 3] -
+                  frame.data[p + channel] * frame.data[p + 3],
+              ) / 255;
+            if (difference(0) + difference(1) + difference(2) < 18) continue;
             changed++;
             const px = (((p / 4) % original.width) + 0.5) / scale - frameInset,
               py = (Math.floor(p / 4 / original.width) + 0.5) / scale;
@@ -404,7 +407,7 @@ test("combo gestures keep the costume, moving limbs and footwear inside the fram
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameInset, frameWidth } =
-      await import("./js/art.js?v=christmas");
+      await import("./js/art.js?v=encore");
     const { motionPlayer, skeleton } = await import("./js/rig.js?v=leap");
     const canvas = document.createElement("canvas");
     canvas.className = "airborne";
@@ -412,17 +415,20 @@ test("combo gestures keep the costume, moving limbs and footwear inside the fram
     document.body.append(canvas);
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const issues = [];
-    for (const [name, top, bottom, feet, outer] of [
+    for (const [name, top, bottom, feet, outer, hair = 1] of [
       ["ballet", 13, 12, 0, "ribbon-bolero"],
       ["ballet", 8, 3, 3, "bat-cardigan"],
-      ["dojang", 7, 6, 1, "patch-vest"],
+      ["dojang", 2, 6, 1, "patch-vest"],
       ["dojang", 2, 2, 6, null],
+      ["ballet", 15, 14, 9, "bat-cardigan", 9],
+      ["dojang", 14, 13, 8, "patch-vest", 12],
+      ["dojang", 16, 15, 9, "ribbon-bolero", 10],
     ]) {
       const avatar = await prepareAvatar(canvas, {
         top,
         bottom,
         feet,
-        hair: 1,
+        hair,
         skin: 4,
         accessories: ["tiara", "star-pendant", "stud-cuff", outer].filter(
           Boolean,

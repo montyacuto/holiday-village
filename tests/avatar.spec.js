@@ -129,7 +129,7 @@ test("a returning recipient can edit four independent appearance settings", asyn
     const matches = await doll.evaluate(
       async (shown, { look, pose }) => {
         const { avatar } = await import(
-          new URL("js/art.js?v=christmas", document.baseURI)
+          new URL("js/art.js?v=encore", document.baseURI)
         );
         const expected = document.createElement("canvas");
         expected.style.cssText = `position:fixed;left:-10000px;width:${shown.clientWidth}px`;
@@ -161,7 +161,7 @@ test("hair registers to one face, and clothing covers the same joints in every p
   await page.goto("./");
   const issues = await page.evaluate(async (start) => {
     const { avatar, frameWidth, frameInset } = await import(
-      new URL("js/art.js?v=christmas", document.baseURI)
+      new URL("js/art.js?v=encore", document.baseURI)
     );
     const c = document.createElement("canvas");
     c.style.width = "160px";
@@ -201,7 +201,8 @@ test("hair registers to one face, and clothing covers the same joints in every p
     const issues = [],
       original = await paint({}),
       face = [76.5, 48, 83.5, 59];
-    for (let hair = 0; hair < 4; hair++) {
+    const { closet } = await import("./js/rules.js");
+    for (let hair = 0; hair < closet.hair.length; hair++) {
       const look = await paint({ hair });
       if (compare(original, look, face))
         issues.push("face shifted under style " + hair);
@@ -331,7 +332,7 @@ test("outfits can be tried on, mixed with ballet pieces, and saved per recipient
   for (const [outfit, slot, piece] of [
     ["Skating dress", "Shoes", "Figure skates"],
     ["Winter princess", "Accessories", "Amethyst tiara"],
-    ["Taekwondo uniform", "Bottoms", "Dobok trousers"],
+    ["Dojo uniform", "Bottoms", "Dojo trousers"],
     ["Midnight punk", "Top", "Moth tee"],
   ]) {
     await button("Outfits").click();
@@ -361,7 +362,7 @@ test("outfits can be tried on, mixed with ballet pieces, and saved per recipient
       top: 0,
       bottom: 5,
       feet: 4,
-      accessories: ["moon-bow", "tiara"],
+      accessories: ["moon-bow"],
     },
   });
   expect(untouched).toEqual(other);
@@ -499,7 +500,7 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     await page.getByRole("slider").fill("420");
     const comparison = await page.locator(".rehearsal .doll").evaluate(
       async (shown, { look, id }) => {
-        const { prepareAvatar } = await import("./js/art.js?v=christmas"),
+        const { prepareAvatar } = await import("./js/art.js?v=encore"),
           { sampleMotion } = await import("./js/rig.js?v=leap");
         const other = document.createElement("canvas");
         other.style.cssText = `position:absolute;left:-2000px;width:${shown.clientWidth}px`;
@@ -549,4 +550,92 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
   await expect(
     page.locator(".accessory-section [aria-pressed=true]"),
   ).toHaveCount(0);
+});
+
+test("a new wardrobe sorts choices, clears old extras and restores a custom look", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.locator("#first-name").fill("Winter");
+  for (const sel of ["form .primary", ".env-open", ".folded-card", "#visit"])
+    await page.locator(sel).click();
+  const choices = page.getByRole("group", { name: "Choices" });
+  for (const tab of ["Outfits", "Top", "Bottoms", "Shoes", "Accessories"]) {
+    await button(tab).click();
+    const groups =
+      tab === "Accessories"
+        ? await choices.getByRole("group").all()
+        : [choices];
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      const names = await group.locator("button span").allTextContents();
+      expect(names).toEqual(
+        [...names].sort((a, b) => a.localeCompare(b, "en")),
+      );
+      expect(names.join(" ")).not.toMatch(/Dobok|Taekwondo|undefined/);
+      expect(new Set(names).size).toBe(names.length);
+    }
+  }
+  await button("Skin tone").click();
+  await expect(choices.locator("button span")).toHaveText([
+    "Porcelain",
+    "Golden",
+    "Honey",
+    "Umber",
+    "Espresso",
+  ]);
+  await expect(button("Porcelain")).toHaveAttribute("aria-pressed", "true");
+  for (const name of [
+    "Hair color",
+    "Light mousy brown",
+    "Pink",
+    "Hair style",
+    "Long with bangs",
+    "Outfits",
+    "Pop punk",
+    "Accessories",
+    "Winged heart pin",
+    "Outfits",
+    "Dojo uniform",
+    "Accessories",
+  ])
+    await button(name).click();
+  await expect(choices.locator("[aria-pressed=true]")).toHaveCount(0);
+  for (const name of [
+    "Outfits",
+    "Moonlace",
+    "Accessories",
+    "Pop star bow",
+    "Cherry cat-eye glasses",
+    "Tartan belt bag",
+    "Shoes",
+    "Pearl snow boots",
+    "Enter the village",
+  ])
+    await button(name).click();
+  const look = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)).people[0].look,
+    KEY,
+  );
+  expect(look.accessories).toEqual([
+    "heart-lock",
+    "pop-bow",
+    "cherry-glasses",
+    "plaid-pouch",
+  ]);
+  expect(clothes.feet[look.feet].art).toBe("pearl-boots");
+  await page.reload();
+  for (const sel of [".env-open", ".folded-card", "#visit"])
+    await page.locator(sel).click();
+  for (const [tab, choice] of [
+    ["Hair style", "Long with bangs"],
+    ["Hair color", "Pink"],
+    ["Accessories", "Tartan belt bag"],
+    ["Shoes", "Pearl snow boots"],
+  ]) {
+    await button(tab).click();
+    await expect(button(choice)).toHaveAttribute("aria-pressed", "true");
+  }
 });

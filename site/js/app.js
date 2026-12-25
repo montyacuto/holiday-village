@@ -1,18 +1,18 @@
 import { songs } from "./chart.js?v=leap";
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=christmas";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=encore";
 import {
   openLetter,
   unfoldCard,
   zoomVillage,
   showMapLabels,
   enterBuilding,
-} from "./transitions.js?v=christmas";
+} from "./transitions.js?v=encore";
 import {
   outfits,
   clothes,
   toggleAccessory,
   wearOutfit,
-} from "./wardrobe.js?v=post";
+} from "./wardrobe.js?v=encore";
 import {
   KEY,
   closet,
@@ -20,7 +20,7 @@ import {
   normalizeLook,
   cleanName,
   finishRound,
-} from "./rules.js?v=post";
+} from "./rules.js?v=encore";
 import {
   town,
   scenery,
@@ -28,9 +28,9 @@ import {
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=christmas";
-import { playRound } from "./games.js?v=christmas";
-import { restoreProfiles } from "./profiles.js?v=post";
+} from "./art.js?v=encore";
+import { playRound } from "./games.js?v=encore";
+import { restoreProfiles } from "./profiles.js?v=encore";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -339,15 +339,21 @@ function wardrobe(initialLook = person.look, field = "top", scroll = {}) {
       return selectingOutfit
         ? Object.entries(outfits[index].pieces).every(([slot, value]) =>
             slot === "accessories"
-              ? value.every((id) => draft.accessories.includes(id))
+              ? value.length === draft.accessories.length &&
+                value.every((id) => draft.accessories.includes(id))
               : draft[slot] === value,
           )
         : draft[field] === index;
     }
-    const cards = names.map(
-      (n, i) =>
-        `<button aria-pressed="${isWorn(i)}" data-choice="${i}">${choicePicture(field, i)}<span>${n}</span></button>`,
-    );
+    // Data attributes always hold the saved index, independent of display order.
+    const order =
+      field === "skin"
+        ? [1, 2, 0, 3, 4]
+        : names.map((_, i) => i).filter((i) => names[i]);
+    if (selectingOutfit || clothes[field])
+      order.sort((a, b) => names[a].localeCompare(names[b], "en"));
+    const card = (i) =>
+      `<button aria-pressed="${isWorn(i)}" data-choice="${i}">${choicePicture(field, i)}<span>${names[i]}</span></button>`;
     if (extras) {
       const sections = [
         ["Outer layers", ["outer"]],
@@ -361,10 +367,13 @@ function wardrobe(initialLook = person.look, field = "top", scroll = {}) {
         sections
           .map(
             ([title, slots]) =>
-              `<div class="accessory-section" role="group" aria-label="${title}"><h2>${title}</h2>${cards.filter((_, i) => slots.includes(clothes.accessory[i].slot)).join("")}</div>`,
+              `<div class="accessory-section" role="group" aria-label="${title}"><h2>${title}</h2>${order
+                .filter((i) => slots.includes(clothes.accessory[i].slot))
+                .map(card)
+                .join("")}</div>`,
           )
           .join("");
-    } else options.innerHTML = cards.join("");
+    } else options.innerHTML = order.map(card).join("");
     options.scrollTop = scroll[field] ?? 0;
     function paintOutfits() {
       options
@@ -393,7 +402,6 @@ function wardrobe(initialLook = person.look, field = "top", scroll = {}) {
       const index = Number(choice.dataset.choice);
       if (selectingOutfit) {
         Object.assign(draft, wearOutfit(draft, outfits[index]));
-        paintOutfits();
       } else if (extras) {
         draft.accessories = toggleAccessory(
           draft.accessories,
@@ -425,7 +433,7 @@ function wardrobe(initialLook = person.look, field = "top", scroll = {}) {
     scroll[field] = options.scrollTop;
     rehearsal(
       draft,
-      clothes.top[draft.top].sleeve ? "dojang" : "ballet",
+      clothes.top[draft.top].art === "jacket" ? "dojang" : "ballet",
       () => wardrobe(draft, field, scroll),
       "Wardrobe",
     );

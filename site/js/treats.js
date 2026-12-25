@@ -1,5 +1,5 @@
 import { sweet } from "./sweets.js?v=noel";
-import { slicePath, followsLine } from "./rules.js?v=post";
+import { slicePath, followsLine } from "./rules.js?v=encore";
 
 const kinds = ["cookie", "cane", "gingerbread", "mint"];
 const pi = Math.PI;

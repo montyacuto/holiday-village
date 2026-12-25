@@ -123,7 +123,13 @@ test("bodice straps sit on both shoulders and rise with the arms", async ({
     const { figure, index, delta, pixel, sampleMotion, skeleton, chestPoint } =
       window.wardrobeProbe;
     const result = [];
-    for (const art of ["fern-bodice", "gothic-bodice", "sugarplum-top"]) {
+    for (const art of [
+      "fern-bodice",
+      "gothic-bodice",
+      "sugarplum-top",
+      "lunar-bodice",
+      "tartan-vest",
+    ]) {
       const top = index("top", art);
       const light = await figure({ top, skin: 1 });
       const dark = await figure({ top, skin: 4 });
@@ -201,7 +207,7 @@ test("the denim hem covers both sides of every waistband on a tucked top", async
       if (
         delta(
           frames[index("bottom", "cargo-shorts")],
-          frames[index("bottom", "dobok-trousers")],
+          frames[index("bottom", "dojo-pants")],
           80,
           112,
         ) < 40
@@ -235,7 +241,7 @@ test("changing the shirt cannot expose its sleeves through either knit", async (
         "wrap",
         "amethyst-bodice",
         "moth-tee",
-        "cotton-wrap",
+        "guitar-tee",
         "jacket",
       ];
       const shirts = await Promise.all(tops.map(render));
@@ -281,7 +287,7 @@ test("neck accessories wrap around the neck while the back edge stays behind ski
     const look = { top: index("top", "fern-bodice") };
     const base = (await figure(look))();
     const counts = [];
-    for (const art of ["star-pendant", "web-collar", "scarf"]) {
+    for (const art of ["star-pendant", "heart-lock", "web-collar", "scarf"]) {
       const worn = (await figure({ ...look, accessories: [art] }))();
       counts.push({
         art,
@@ -484,12 +490,7 @@ test("the open vest leaves the moving sleeves intact just past each armhole", as
     const { figure, index, delta, skeleton, sampleMotion, chestPoint, pixel } =
       window.wardrobeProbe;
     const issues = [];
-    for (const art of [
-      "cotton-wrap",
-      "jacket",
-      "amethyst-bodice",
-      "moth-tee",
-    ]) {
+    for (const art of ["guitar-tee", "jacket", "amethyst-bodice", "moth-tee"]) {
       const top = index("top", art);
       const normal = await figure({ top, skin: 4 });
       const vest = await figure({ top, skin: 4, accessories: ["patch-vest"] });
@@ -540,7 +541,7 @@ test("both long hems cover shoe uppers while toes stay visible kicking to either
     kick.trigger(0);
     kick.trigger(1);
     const issues = [];
-    for (const art of ["trousers", "dobok-trousers"]) {
+    for (const art of ["trousers", "dojo-pants"]) {
       const bottom = index("bottom", art);
       for (const warm of [false, true]) {
         const wardrobe = await Promise.all(
@@ -571,7 +572,10 @@ test("both long hems cover shoe uppers while toes stay visible kicking to either
               // Boots and skates tuck the warmer higher. Compare the
               // same knit length so that the stripe phase also matches.
               const ref =
-                warm && ["boots", "figure-skate"].includes(clothes.feet[i].art)
+                warm &&
+                ["boots", "figure-skate", "pearl-boots"].includes(
+                  clothes.feet[i].art,
+                )
                   ? frames[index("feet", "boots")]
                   : base;
               for (const dist of warm ? [16, 20] : [3, 5, 7, 9]) {
@@ -607,6 +611,67 @@ test("both long hems cover shoe uppers while toes stay visible kicking to either
           }
         }
       }
+    }
+    return issues;
+  });
+  expect(issues).toEqual([]);
+});
+
+test("headbands reach both temples and leave both eyes clear with every hairstyle", async ({
+  page,
+}) => {
+  const issues = await page.evaluate(async () => {
+    const { changed, figure } = window.wardrobeProbe;
+    const { closet } = await import("./js/rules.js");
+    const issues = [];
+    for (let hair = 0; hair < closet.hair.length; hair++) {
+      const base = (await figure({ hair }))();
+      for (const id of ["fern-band", "check-band"]) {
+        const band = (await figure({ hair, accessories: [id] }))();
+        if (
+          changed(base, band, 60, 36, 69, 44) < 4 ||
+          changed(base, band, 91, 36, 100, 44) < 4 ||
+          changed(base, band, 74, 21, 86, 36) < 20 ||
+          changed(base, band, 70, 44, 90, 49)
+        )
+          issues.push([id, hair]);
+      }
+    }
+    return issues;
+  });
+  expect(issues).toEqual([]);
+});
+test("each new accessory is visible at its mounting point on a mixed look", async ({
+  page,
+}) => {
+  const issues = await page.evaluate(async () => {
+    const { figure, changed, index } = window.wardrobeProbe;
+    const look = {
+      top: index("top", "guitar-tee"),
+      bottom: index("bottom", "zip-pleats"),
+      hair: 2,
+    };
+    const areas = {
+      "star-pins": [59, 32, 72, 42],
+      "pop-bow": [59, 32, 72, 42],
+      "cherry-glasses": [65, 40, 95, 52],
+      "bolt-earring": [64, 50, 71, 61],
+      "heart-lock": [76, 74, 84, 84],
+      "plaid-pouch": [85, 109, 99, 126],
+      "wing-pin": [84, 76, 95, 84],
+    };
+    const issues = [];
+    for (const [art, box] of Object.entries(areas)) {
+      const rest = [
+        "check-band",
+        "patch-vest",
+        ...Object.keys(areas).filter(
+          (id) => id !== art && !(id === "pop-bow" || id === "star-pins"),
+        ),
+      ];
+      const base = (await figure({ ...look, accessories: rest }))();
+      const worn = (await figure({ ...look, accessories: [...rest, art] }))();
+      if (changed(base, worn, ...box) < 7) issues.push(art);
     }
     return issues;
   });

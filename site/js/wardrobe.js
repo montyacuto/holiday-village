@@ -20,15 +20,7 @@ export const clothes = {
       tucked: true,
     },
     { name: "Moth tee", art: "moth-tee", height: 53, color: "#38313b" },
-    {
-      name: "Dobok top",
-      art: "cotton-wrap",
-      thumbnail: "uniform-top",
-      sleeve: "cotton-sleeve",
-      height: 65,
-      width: 48,
-      color: "#e9dfce",
-    },
+    { replacedBy: 2 }, // Old Dobok top. Keep later saved shirt numbers stable.
     {
       name: "Fern velvet bodice",
       art: "fern-bodice",
@@ -71,6 +63,28 @@ export const clothes = {
       width: 40,
       height: 51,
       color: "#ca858c",
+      tucked: true,
+    },
+    {
+      name: "Electric guitar tee",
+      art: "guitar-tee",
+      height: 53,
+      color: "#42333b",
+    },
+    {
+      name: "Moonlace bodice",
+      art: "lunar-bodice",
+      width: 40,
+      height: 52,
+      color: "#292342",
+      tucked: true,
+    },
+    {
+      name: "Lace-up tartan vest",
+      art: "tartan-vest",
+      width: 40,
+      height: 52,
+      color: "#962837",
       tucked: true,
     },
   ],
@@ -121,10 +135,10 @@ export const clothes = {
       color: "#47303e",
     },
     {
-      name: "Dobok trousers",
-      art: "dobok-trousers",
+      name: "Dojo trousers",
+      art: "dojo-pants",
       trousers: {
-        waist: 46,
+        waist: 62,
         width: 38,
         cuff: 8.5,
       },
@@ -173,6 +187,27 @@ export const clothes = {
       height: 42,
       color: "#e2cabe",
     },
+    {
+      name: "Pink checker skirt",
+      art: "pink-checks",
+      width: 62,
+      height: 43,
+      color: "#80234b",
+    },
+    {
+      name: "Moonlace skirt",
+      art: "lunar-skirt",
+      width: 68,
+      height: 48,
+      color: "#423048",
+    },
+    {
+      name: "Zip-front pleats",
+      art: "zip-pleats",
+      width: 62,
+      height: 44,
+      color: "#393137",
+    },
   ],
   feet: [
     {
@@ -200,6 +235,13 @@ export const clothes = {
       name: "Ribbon-laced ballet sneakers",
       art: "ribbon-sneakers",
       fit: [23.5, 14.3, 0.28, 0.56],
+      open: true,
+    },
+    { name: "Pearl snow boots", art: "pearl-boots", fit: [23, 21, 0.29, 0.56] },
+    {
+      name: "Plum satin heels",
+      art: "plum-shoes",
+      fit: [22, 13, 0.28, 0.34],
       open: true,
     },
   ],
@@ -302,6 +344,15 @@ export const clothes = {
     { name: "DIY gig pouch", art: "gig-pouch", slot: "hip" },
     { name: "Pearl bun pins", art: "pearl-pins", slot: "pin" },
     { name: "Blush earmuffs", art: "blush-earmuffs", slot: "crown" },
+    { name: "Checkerboard headband", art: "check-band", slot: "crown" },
+    { name: "Pop star bow", art: "pop-bow", slot: "pin" },
+    { name: "Lightning earrings", art: "bolt-earring", slot: "ears" },
+    { name: "Safety pin stars", art: "star-pins", slot: "pin" },
+    { name: "Pink stud cuff", art: "pop-cuff", slot: "leftWrist" },
+    { name: "Tartan belt bag", art: "plaid-pouch", slot: "hip" },
+    { name: "Winged heart pin", art: "wing-pin", slot: "lapel" },
+    { name: "Heart lock necklace", art: "heart-lock", slot: "neck" },
+    { name: "Cherry cat-eye glasses", art: "cherry-glasses", slot: "eyes" },
   ],
 };
 
@@ -337,7 +388,7 @@ export function wearOutfit(look, { pieces }) {
   return {
     ...look,
     ...pieces,
-    accessories: wearAccessories(look.accessories, pieces.accessories),
+    accessories: [...pieces.accessories],
   };
 }
 export const outfits = [
@@ -349,7 +400,7 @@ export const outfits = [
     "clips",
   ),
   outfit("Winter princess", "amethyst-bodice", "court-skirt", "flats", "tiara"),
-  outfit("Taekwondo uniform", "cotton-wrap", "dobok-trousers", null),
+  outfit("Dojo uniform", "jacket", "dojo-pants", null),
   outfit("Midnight punk", "moth-tee", "tartan-pleats", "mary-jane", "moon-bow"),
   outfit(
     "Winter fern",
@@ -395,5 +446,31 @@ export const outfits = [
     "bubble-skirt",
     "ribbon-sneakers",
     "pearl-pins",
+  ),
+  outfit(
+    "Pop punk",
+    "guitar-tee",
+    "pink-checks",
+    "checker-creepers",
+    "check-band",
+    "pop-cuff",
+    "bolt-earring",
+  ),
+  outfit(
+    "Moonlace",
+    "lunar-bodice",
+    "lunar-skirt",
+    "plum-shoes",
+    "heart-lock",
+    "moon-bow",
+  ),
+  outfit(
+    "Backstage pass",
+    "tartan-vest",
+    "zip-pleats",
+    "boots",
+    "star-pins",
+    "plaid-pouch",
+    "cherry-glasses",
   ),
 ];

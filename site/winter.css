@@ -1112,6 +1112,11 @@ h2 {
   height: clamp(31px, 6.2dvh, 58px);
   object-fit: contain;
 }
+/* Leave room for long color and accessory names on narrow screens. */
+.options:is([data-field="hairColor"], [data-field="feet"]),
+.accessory-section {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
 .options[data-field="accessory"] {
   display: flex;
   flex-direction: column;
@@ -1797,7 +1802,7 @@ dialog::backdrop {
     height: 94%;
     max-width: 86%;
   }
-  .options:has(.skin-swatch) {
+  .options:is([data-field="skin"], [data-field="eye"]) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .options img,

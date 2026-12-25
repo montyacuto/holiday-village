@@ -1,6 +1,6 @@
 # Wardrobe sprite sources
 
-The two source sheets were produced with the built-in image generator using transparent backgrounds. The fitted WebP cutouts live in [the print directory](../site/assets/print/). The dobok uses separate torso and sleeve paintings. Its wardrobe thumbnail combines the two.
+The two source sheets were produced with the built-in image generator using transparent backgrounds. The fitted WebP cutouts live in [the print directory](../site/assets/print/). The original dobok paintings have been retired. The Dojo uniform now pairs the Dojo jacket with the striped trousers from [Encore](encore.md).
 
 ## Garments
 

@@ -1,4 +1,4 @@
-import { clothes, wearAccessories } from "./wardrobe.js?v=post";
+import { clothes, wearAccessories } from "./wardrobe.js?v=encore";
 export const KEY = "winterpost:holiday-village:v1";
 export const buildings = [
   {
@@ -43,8 +43,31 @@ export const closet = {
     "Teal",
     "Blue",
     "Lilac",
+    "Light mousy brown",
+    "Black",
+    "Ash blonde",
+    "Copper",
+    "Silver",
+    "Pink",
+    "Cherry red",
+    "Violet",
+    "Mint",
   ],
-  hair: ["Loose waves", "High bun", "Cropped", "Coils"],
+  hair: [
+    "Loose waves",
+    "High bun",
+    "Cropped",
+    "Coils",
+    "Long with bangs",
+    "Side-part bob",
+    "Low ponytail",
+    "Braided crown",
+    "Twin braids",
+    "Princess curls",
+    "Space buns",
+    "Side shave",
+    "High pigtails",
+  ],
   ...Object.fromEntries(
     Object.entries(clothes).map(([slot, pieces]) => [
       slot,
@@ -53,7 +76,7 @@ export const closet = {
   ),
 };
 export const defaultLook = {
-  skin: 0,
+  skin: 1,
   eye: 0,
   hairColor: 0,
   hair: 0,
@@ -77,6 +100,7 @@ export function normalizeLook(look = {}) {
         ];
       }),
   );
+  normalized.top = clothes.top[normalized.top].replacedBy ?? normalized.top;
   const legacy = clothes.accessory[look?.accessory]?.art;
   normalized.accessories = wearAccessories(
     [],

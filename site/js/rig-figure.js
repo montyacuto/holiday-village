@@ -1,6 +1,6 @@
-import { clothes } from "./wardrobe.js?v=post";
-import { complexions } from "./portrait.js?v=shoulders";
-import { path, stamp, shoe, footBase } from "./figure.js?v=shoulders";
+import { clothes } from "./wardrobe.js?v=encore";
+import { complexions, drawBackHair } from "./portrait.js?v=encore";
+import { path, stamp, shoe, footBase } from "./figure.js?v=encore";
 import { skeleton } from "./rig.js?v=leap";
 import {
   drawNeckBack,
@@ -9,7 +9,7 @@ import {
   drawHipAccessories,
   drawForearmAccessories,
   drawLegAccessories,
-} from "./rig-accessories.js?v=shoulders";
+} from "./rig-accessories.js?v=encore";
 
 // Fit lines are registered to each print in a 200 × 200 square. The sleeve
 // edge ends outside the cuff so a bow, peplum or shirt hem stays on the torso.
@@ -56,7 +56,13 @@ const cuts = {
   },
   "gothic-bodice": { strapWidth: 32.5 },
   "sugarplum-top": { strapWidth: 30.5 },
-  "cotton-wrap": { neck: "M74 -2 H128 Q126 13 100 53 Q81 24 74 1Z" },
+  "guitar-tee": {
+    arm: "M0 0 H40 Q51 32 47 70 L46 114 L40 135 H0Z",
+    neck: "M68 -2 H132 Q121 17 100 18 Q80 18 68 0Z",
+    cuff: [22, 116],
+  },
+  "lunar-bodice": { strapWidth: 33 },
+  "tartan-vest": { strapWidth: 32.5 },
   "fern-bodice": { strapWidth: 32.5 },
   "parade-vest": {
     neck: "M60 -2 H141 Q136 9 112 20 L101 34 Q91 21 78 17 Q64 12 60 1Z",
@@ -344,18 +350,24 @@ function clothStrips(image, key, cols, rows) {
     patch.width = 80;
     patch.height = 160;
     const g = patch.getContext("2d"),
-      [left, right] = cols[i];
+      [left, right, drift = 0] = cols[i];
+    // A stripe on a flared leg runs diagonally across the print. Straighten
+    // that weave once, so it can follow the outside edge of both bones.
+    const span = patch.width / (right - left);
+    g.save();
+    g.transform(1, 0, (-drift * span) / patch.height, 1, -left * span, 0);
     g.drawImage(
       image,
-      left * image.width,
+      0,
       rows[i] * image.height,
-      (right - left) * image.width,
+      image.width,
       (rows[i + 1] - rows[i]) * image.height,
       0,
       0,
-      80,
-      160,
+      span,
+      patch.height,
     );
+    g.restore();
     if (i) {
       const fade = g.createLinearGradient(0, 0, 0, 26);
       fade.addColorStop(0, "transparent");
@@ -425,9 +437,32 @@ function clothLimb(c, bones, widths, colors, patches) {
   );
   c.restore();
 }
+// Top edge and sideways drift of each strip, ordered by leg, then bone.
+const trouserStrips = {
+  "dojo-pants": [
+    [
+      [0.151, 0.47, -0.097],
+      [0.054, 0.532, -0.08],
+    ],
+    [
+      [0.53, 0.849, 0.097],
+      [0.468, 0.946, 0.08],
+    ],
+  ],
+  trousers: [
+    [
+      [0.17, 0.45],
+      [0.12, 0.43],
+    ],
+    [
+      [0.56, 0.84],
+      [0.56, 0.89],
+    ],
+  ],
+};
 const seats = new WeakMap();
 function trousers(c, image, piece, legs, tucked) {
-  const white = piece.art === "dobok-trousers",
+  const white = piece.art === "dojo-pants",
     w = white ? 8 : 9.3;
   const colors = white
     ? ["#e8dece", "#857968", "#bbae9b"]
@@ -440,15 +475,7 @@ function trousers(c, image, piece, legs, tucked) {
   for (const [i, leg] of legs.entries()) {
     const [hip, knee, ankle] = leg,
       hem = mix(knee, ankle, tucked ? 0.37 : 0.975);
-    const col = i
-      ? [
-          [0.56, 0.84],
-          [0.56, 0.89],
-        ]
-      : [
-          [0.17, 0.45],
-          [0.12, 0.43],
-        ];
+    const col = trouserStrips[piece.art][i];
     clothLimb(
       c,
       [hip, knee, hem],
@@ -627,7 +654,7 @@ function layerBody(c, layer, rise) {
     [1, hem, top + height, top + height],
   ]);
 }
-function arm(c, rig, i, skin, top, pattern, sleeve, items) {
+function arm(c, rig, i, skin, top, pattern, items) {
   const bones = rig.bones,
     [a, b, z] = bones;
   const outer = items.outer;
@@ -637,32 +664,6 @@ function arm(c, rig, i, skin, top, pattern, sleeve, items) {
     const start = mix(b, z, outerFits[outer.piece.art].cuff - 0.12);
     skinLimb(c, [start, mix(start, z, 0.5), z], [3.1, 3, 2.5, 2.3, 1.85], skin);
     layerSleeve(c, outer, rig, i);
-  } else if (top.sleeve) {
-    const start = mix(b, z, 0.84);
-    skinLimb(
-      c,
-      [start, mix(start, z, 0.5), z],
-      [2.45, 2.5, 2.2, 2.15, 1.9],
-      skin,
-    );
-    const fabric =
-      sleeve &&
-      clothStrips(
-        sleeve,
-        "sleeve",
-        [
-          [0.18, 0.82],
-          [0.18, 0.82],
-        ],
-        [0.055, 0.53, 0.99],
-      );
-    clothLimb(
-      c,
-      [a, b, mix(b, z, 0.92)],
-      [5.5, 6.9, 5.5, 7.6, 5.45],
-      ["#ece1cf", "#958878", "#baab95"],
-      fabric,
-    );
   } else if (pattern?.sleeves.length) {
     const { cut, width, y } = pattern,
       [cx, cy] = cut.cuff,
@@ -716,11 +717,7 @@ function arm(c, rig, i, skin, top, pattern, sleeve, items) {
     path(c, "M2.8 3.9 Q1.2 3.8 .2 2.1", null, skin[0], 0.5);
   }
   c.restore();
-  const covered = outer?.sleeve
-    ? outerFits[outer.piece.art].cuff
-    : top.sleeve
-      ? 0.92
-      : 0;
+  const covered = outer?.sleeve ? outerFits[outer.piece.art].cuff : 0;
   drawForearmAccessories(c, items, rig, i, covered);
 }
 // Each row registers a horizontal strip of the print to the chest.
@@ -745,7 +742,7 @@ function neckline(c, top, pattern, skin, items, rise) {
   const neckShadow = "M75.7 57.3 Q80 62 84.4 57.5 L84.1 60.1 Q80 64.4 76 61.1Z";
   // Continuous shoulders run from the arm roots into the neck. Front prints
   // conceal the inner portion; open shoulders and low necks reveal the skin.
-  const covered = pattern.sleeves.length || top.sleeve;
+  const covered = pattern.sleeves.length;
   if (pattern.cut.strapWidth) {
     drawNeckBack(c, items);
     const slope = 67.7 - rise * 0.55;
@@ -777,12 +774,6 @@ function neckline(c, top, pattern, skin, items, rise) {
       Q83.3 61 84.6 55Z`,
       skin[1],
     );
-  if (top.sleeve)
-    path(
-      c,
-      `M62.4 ${71 - rise} Q64 ${66.5 - rise} 68.2 66.2 L73 64 H87 L91.8 66.2 Q96 ${66.5 - rise} 97.6 ${71 - rise} L94 78 H66Z`,
-      top.color,
-    );
   stamp(c, back, 80, y, width, top.height, 0.5, 0);
   drawNeckBack(c, items);
   c.save();
@@ -796,27 +787,11 @@ function neckline(c, top, pattern, skin, items, rise) {
   );
   path(c, neckShadow, skin[0]);
   c.restore();
-  // The undershirt extends under both lapels, including their antialiased edges.
-  if (top.sleeve)
-    path(c, "M72 73.8 Q80 77 88 73.8 L87 83 H73Z", "#f5eddd", "#c0b5a3", 0.48);
 }
 function torso(c, top, pattern, skin, rise, items) {
   if (!pattern) return;
   const { front, width, y } = pattern;
   neckline(c, top, pattern, skin, items, rise);
-  if (top.art === "cotton-wrap") {
-    // A separate dobok front has no sleeve cutout. Fit the armholes to
-    // the sleeve roots without shrinking the knot, belt or lower vents.
-    fittedPanel(c, front, [
-      [0, 39, y, y - 2 - rise * 0.78],
-      [0.14, 38, y + 9.1, y + 7.1 - rise * 0.7],
-      [0.34, 36.5, y + 22.1, y + 22.1 - rise * 0.22],
-      [0.51, 43, y + 33.15, y + 33.15],
-      [0.63, width, y + 40.95, y + 40.95],
-      [1, width, y + top.height, y + top.height],
-    ]);
-    return;
-  }
   if (!top.tucked) {
     stamp(c, front, 80, y, width, top.height, 0.5, 0);
     return;
@@ -914,7 +889,7 @@ function flourish(c, rig, phase) {
 }
 export function drawRigged(c, look, motion, images, portrait) {
   const r = skeleton(motion),
-    { shirt, sleeve, wig, bottom, foot, ornaments } = images;
+    { shirt, wig, bottom, foot, ornaments } = images;
   const top = clothes.top[look.top],
     lower = clothes.bottom[look.bottom],
     skin = complexions[look.skin];
@@ -936,6 +911,11 @@ export function drawRigged(c, look, motion, images, portrait) {
     c.translate(...r.offset);
     if (motion.spark != null) flourish(c, r, motion.spark);
   }
+  c.save();
+  turn(c, [80, 110], r.chest);
+  turn(c, [80, 59], r.head);
+  drawBackHair(c, look, wig);
+  c.restore();
   const feet = clothes.feet[look.feet];
   const looseHem = lower.trousers && !ornaments.calves;
   for (const [i, leg] of r.legs.entries()) {
@@ -976,12 +956,10 @@ export function drawRigged(c, look, motion, images, portrait) {
   function drawShirt() {
     c.save();
     turn(c, [80, 110], r.chest);
-    r.arms.forEach((a, i) =>
-      arm(c, a, i, skin, top, pattern, sleeve, ornaments),
-    );
+    r.arms.forEach((a, i) => arm(c, a, i, skin, top, pattern, ornaments));
     const outerFit =
       ornaments.outer?.image && outerFits[ornaments.outer.piece.art];
-    const sleeveless = !top.sleeve && !pattern?.sleeves.length;
+    const sleeveless = !pattern?.sleeves.length;
     if (outerFit && (outerFit.cuff || sleeveless || top.art === "wrap"))
       c.clip(new Path2D(outerFit.inside));
     torso(c, top, pattern, skin, motion.shoulderRise, ornaments);
@@ -1020,7 +998,7 @@ export function drawRigged(c, look, motion, images, portrait) {
   c.save();
   turn(c, [80, 110], r.chest);
   layerBody(c, ornaments.outer, motion.shoulderRise);
-  drawChestAccessories(c, ornaments, top);
+  drawChestAccessories(c, ornaments);
   c.save();
   turn(c, [80, 59], r.head);
   drawDressedHead(c, look, wig, ornaments);
@@ -1028,7 +1006,7 @@ export function drawRigged(c, look, motion, images, portrait) {
   c.restore();
   c.save();
   // The uniform belt moves with its jacket. Skirt waistbands follow the hips.
-  if (top.sleeve || top.art === "jacket") turn(c, [80, 110], r.chest);
+  if (top.art === "jacket") turn(c, [80, 110], r.chest);
   else if (hasSkirt) turn(c, [80, 109], r.skirt);
   drawHipAccessories(c, ornaments, lower, top);
   c.restore();
@@ -1043,19 +1021,14 @@ export function drawRigged(c, look, motion, images, portrait) {
       n = normal(d),
       base = plus(b, d, 1.2),
       tip = plus(z, d, 10),
-      w =
-        top.sleeve || ornaments.outer?.sleeve
-          ? 9
-          : ornaments.forearms
-            ? 6.5
-            : 4.8;
+      w = ornaments.outer?.sleeve ? 9 : ornaments.forearms ? 6.5 : 4.8;
     c.save();
     c.clip(
       new Path2D(
         `M${plus(base, n, w)} L${plus(tip, n, w)} L${plus(tip, n, -w)} L${plus(base, n, -w)}Z`,
       ),
     );
-    arm(c, a, i, skin, top, pattern, sleeve, ornaments);
+    arm(c, a, i, skin, top, pattern, ornaments);
     c.restore();
   });
   c.restore();

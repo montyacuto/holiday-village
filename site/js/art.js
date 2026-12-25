@@ -1,9 +1,16 @@
 import { staticMotion } from "./rig.js?v=leap";
-import { drawRigged } from "./rig-figure.js?v=leap";
-import { buildings, normalizeLook } from "./rules.js?v=post";
-import { complexions, dyes, irises, drawHead } from "./portrait.js?v=shoulders";
-import { bareFoot } from "./figure.js?v=shoulders";
-import { clothes, accessoryPieces } from "./wardrobe.js?v=post";
+import { drawRigged } from "./rig-figure.js?v=encore";
+import { buildings, normalizeLook } from "./rules.js?v=encore";
+import {
+  complexions,
+  dyes,
+  irises,
+  fitHairSample,
+  drawBackHair,
+  drawHead,
+} from "./portrait.js?v=encore";
+import { bareFoot } from "./figure.js?v=encore";
+import { clothes, accessoryPieces } from "./wardrobe.js?v=encore";
 
 const directory = new URL("../assets/print/", import.meta.url);
 export const printURL = (key) => new URL(key + ".webp", directory).href;
@@ -122,8 +129,8 @@ export async function paintHairSample(canvas, look) {
   if (!canvas.isConnected) return;
   const c = canvas.getContext("2d");
   c.scale(2, 2);
-  c.translate(33, 30);
-  c.translate(-80, -41);
+  fitHairSample(c, look.hair);
+  drawBackHair(c, look, wig);
   drawHead(c, look, wig);
 }
 export async function prepareAvatar(canvas, look) {
@@ -132,10 +139,9 @@ export async function prepareAvatar(canvas, look) {
   revisions.set(canvas, revision);
   const top = clothes.top[look.top],
     pieces = accessoryPieces(look.accessories);
-  const [wig, shirt, sleeve, bottom, foot, ornaments] = await Promise.all([
+  const [wig, shirt, bottom, foot, ornaments] = await Promise.all([
     bitmap("wig-" + look.hair),
     bitmap(top.art),
-    bitmap(top.sleeve),
     bitmap(clothes.bottom[look.bottom].art),
     bitmap(clothes.feet[look.feet].art),
     Promise.all(
@@ -153,7 +159,6 @@ export async function prepareAvatar(canvas, look) {
   const images = {
     wig,
     shirt,
-    sleeve,
     bottom,
     foot,
     ornaments: Object.fromEntries(ornaments),
