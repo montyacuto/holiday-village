@@ -254,26 +254,21 @@ function limbShape(
     const u = plus(joint, a, rad),
       v = plus(joint, b, rad);
     const dot = upper[0] * lower[0] + upper[1] * lower[1];
-    const inset = outer
-      ? bend
-      : Math.max(
-          bend * 1.35,
-          (bend * Math.abs(cross)) / (1 + dot) + bend * 0.65,
-        );
+    const inset = outer ? bend : bend * (1 + Math.abs(cross) / (1 + dot));
     const pre = plus(u, upper, -inset),
       post = plus(v, lower, inset);
     const n = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const miter = 1 / Math.max(0.06, n[0] * n[0] + n[1] * n[1]);
     return {
       root: plus(root, a, cap * sign),
-      upper: plus(mix(root, joint, 0.45), a, muscle * sign),
+      upper: plus(mix(root, pre, 0.45), a, (muscle - bend * 0.45) * sign),
       pre,
       u,
       v,
       outer,
       corner: plus(joint, n, rad * miter),
       post,
-      calf: plus(mix(joint, end, 0.34), b, belly * sign),
+      calf: plus(mix(post, end, 0.34), b, (belly - bend * 0.66) * sign),
       taper: plus(mix(joint, end, 0.79), b, (cuff + 0.35) * sign),
       end: plus(end, b, cuff * sign),
     };
@@ -284,6 +279,8 @@ function limbShape(
     const from = reverse ? s.v : s.u,
       to = reverse ? s.u : s.v,
       dest = reverse ? s.pre : s.post;
+    // Keep a full radius at the outside even at maximum flexion.
+    // On the inside, round off the intersection of the two seams.
     const clockwise = cross > 0 !== reverse;
     return s.outer
       ? `L${from} A${bend} ${bend} 0 0 ${clockwise ? 1 : 0} ${to} L${dest}`
@@ -402,10 +399,26 @@ function clothLimb(c, bones, widths, colors, patches) {
     n = normal(d),
     r = widths[2],
     hem = mix(joint, end, 0.93);
-  // Short curved folds give the knee/elbow volume and keep the cloth readable in profile.
+  // Shade just the compressed fabric on the inside of a bent joint.
+  const u = unit(root, joint),
+    turn = u[0] * d[1] - u[1] * d[0];
+  const flex = Math.max(0, 0.95 - u[0] * d[0] - u[1] * d[1]);
+  if (flex > 0) {
+    const sign = -Math.sign(turn);
+    const start = plus(plus(joint, n, sign * r), d, r * Math.abs(turn));
+    const tip = plus(joint, n, sign * r * (0.92 - Math.min(1, flex) * 0.94));
+    const mid = mix(start, tip, 0.56);
+    c.globalAlpha = Math.min(0.68, flex * 0.7);
+    path(
+      c,
+      `M${start} Q${plus(mid, d, -0.85)} ${tip} Q${plus(mid, d, 1.1)} ${start}Z`,
+      crease,
+    );
+    c.globalAlpha = 1;
+  }
   path(
     c,
-    `M${plus(joint, n, -r * 0.8)} Q${plus(joint, d, 2)} ${plus(mix(joint, end, 0.15), n, r * 0.42)} M${plus(hem, n, -widths[4])} Q${plus(hem, d, 1.35)} ${plus(hem, n, widths[4])}`,
+    `M${plus(hem, n, -widths[4])} Q${plus(hem, d, 1.35)} ${plus(hem, n, widths[4])}`,
     null,
     crease,
     0.65,
@@ -526,15 +539,18 @@ const outerFits = {
   "bat-cardigan": {
     cuff: 0.89,
     wing: true,
+    spans: [35, 34, 32, 37],
     inside:
       "M71 48 H89 L92 68 L94 85 L98 100 L115 106 V145 H45 V106 L62 100 L66 85 L68 68Z",
   },
   "ribbon-bolero": {
     cuff: 0.68,
+    spans: [36, 34, 31, 37],
     inside:
       "M70 48 H90 L92 68 L94 82 L99 94 L115 99 V145 H45 V99 L61 94 L66 82 L68 68Z",
   },
   "patch-vest": {
+    spans: [35, 34, 34, 37],
     inside:
       "M74 48 H86 V63 L90 67 L94 73 L95 84 L99 92 V110 L110 116 V145 H50 V116 L61 110 V92 L65 84 L66 73 L70 67 L74 63Z",
   },
@@ -594,19 +610,21 @@ function layerSleeve(c, layer, arm, side) {
 }
 function layerBody(c, layer, rise) {
   if (!layer?.image) return;
-  if (layer.piece.art !== "patch-vest") {
-    stamp(c, layer.image, ...layer.piece.fit);
-    return;
-  }
-  // Lift the denim shoulders with the arm roots, keeping both lapels
-  // at the neck and the patch pockets fixed above the hips.
-  const [, center, width, height] = layer.piece.fit;
+  // Follow the shoulder up to the sleeve cap. Keep the armhole close
+  // to the armpit, then flare back out below it for the pockets and hem.
+  const [cap, shoulder, pit, hem] = outerFits[layer.piece.art].spans;
+  const [, center, , height] = layer.piece.fit;
   const top = center - height / 2;
   fittedPanel(c, layer.image, [
-    [0, width - 6, top + 0.4, top - 2.3 - rise * 0.64],
-    [0.18, width - 6, 72, 68.5 - rise * 0.64],
-    [0.49, width, top + height * 0.49, top + height * 0.49],
-    [1, width, top + height, top + height],
+    [0, cap, top, top - 1.8 - rise * 0.75],
+    [
+      0.19,
+      shoulder,
+      top + 0.19 * height,
+      top + 0.19 * height - 1.6 - rise * 0.72,
+    ],
+    [0.5, pit, top + 0.5 * height, top + 0.5 * height - rise * 0.24],
+    [1, hem, top + height, top + height],
   ]);
 }
 function arm(c, rig, i, skin, top, pattern, sleeve, items) {
@@ -778,6 +796,19 @@ function torso(c, top, pattern, skin, rise, items) {
   if (!pattern) return;
   const { front, width, y } = pattern;
   neckline(c, top, pattern, skin, items, rise);
+  if (top.art === "cotton-wrap") {
+    // A separate dobok front has no sleeve cutout. Fit the armholes to
+    // the sleeve roots without shrinking the knot, belt or lower vents.
+    fittedPanel(c, front, [
+      [0, 39, y, y - 2 - rise * 0.78],
+      [0.14, 38, y + 9.1, y + 7.1 - rise * 0.7],
+      [0.34, 36.5, y + 22.1, y + 22.1 - rise * 0.22],
+      [0.51, 43, y + 33.15, y + 33.15],
+      [0.63, width, y + 40.95, y + 40.95],
+      [1, width, y + top.height, y + top.height],
+    ]);
+    return;
+  }
   if (!top.tucked) {
     stamp(c, front, 80, y, width, top.height, 0.5, 0);
     return;
@@ -850,9 +881,36 @@ export function drawRigged(c, look, motion, images, portrait) {
     c.ellipse(80, 225, 34, 3.2, 0, 0, 2 * Math.PI);
     c.fill();
   }
+  const feet = clothes.feet[look.feet];
+  const looseHem = lower.trousers && !ornaments.calves;
   for (const [i, leg] of r.legs.entries()) {
     if (!lower.trousers) skinLimb(c, leg, [5.9, 7.25, 4.05, 6.35, 2.65], skin);
-    footBase(c, clothes.feet[look.feet], leg, i, skin, i ? r.foot : 0);
+    const rotation = i ? r.foot : 0;
+    footBase(c, feet, leg, i, skin, rotation);
+    if (looseHem && foot) {
+      // The foot rotates independently. Clip tall laces and ribbons at
+      // the shin's moving hem so they cannot stick out beside the cuff.
+      const [, knee, ankle] = leg;
+      const d = unit(knee, ankle),
+        n = normal(d),
+        hem = mix(knee, ankle, 0.975);
+      const edge = plus(hem, d, -0.55),
+        out = plus(ankle, d, 30);
+      c.save();
+      const mask = new Path2D(
+        `M${plus(edge, n, -30)} L${plus(edge, n, 30)} L${plus(out, n, 30)} L${plus(out, n, -30)}Z`,
+      );
+      // The toe can point up past the plane of the cuff during a windup.
+      const toe = new Path2D();
+      toe.rect(-22, -4, 44, 24);
+      mask.addPath(
+        toe,
+        new DOMMatrix().translate(...ankle).rotate((rotation * 180) / Math.PI),
+      );
+      c.clip(mask);
+      shoe(c, foot, feet, leg, i, rotation);
+      c.restore();
+    }
   }
   c.save();
   turn(c, [80, 110], r.chest);
@@ -897,9 +955,10 @@ export function drawRigged(c, look, motion, images, portrait) {
     }
   }
   for (const [i, leg] of r.legs.entries()) {
-    const feet = clothes.feet[look.feet];
-    drawLegAccessories(c, ornaments, leg, i, lower, feet);
-    shoe(c, foot, feet, leg, i, i ? r.foot : 0);
+    if (!looseHem) {
+      drawLegAccessories(c, ornaments, leg, i, lower, feet);
+      shoe(c, foot, feet, leg, i, i ? r.foot : 0);
+    }
   }
   if (hasSkirt) skirt(c, bottom, lower, r);
   if (!top.tucked) drawShirt();

@@ -1,0 +1,323 @@
+import { test, expect } from "@playwright/test";
+import { songs } from "../site/js/chart.js";
+import { KEY, newRecipient } from "../site/js/rules.js";
+
+async function enter(page, id, sound = false) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const person = newRecipient("Willow", "w");
+  person.dressed = true;
+  await page.goto("./");
+  await page.evaluate(
+    ({ key, person, muted }) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({ people: [person], active: person.id, muted }),
+      ),
+    { key: KEY, person, muted: !sound },
+  );
+  await page.reload();
+  await open(page, id);
+  if (!sound) {
+    await page.clock.install({ time: new Date("2026-12-25T12:00:00Z") });
+    await page.clock.pauseAt(new Date("2026-12-25T12:00:01Z"));
+  }
+}
+async function open(page, id) {
+  await page.locator(".env-open").click();
+  await page.locator(".folded-card").click();
+  await page.locator("[data-door=" + id + "]").click();
+  await expect(page.locator("#start")).toBeVisible();
+}
+const click = (page, selector) => page.locator(selector).dispatchEvent("click");
+const stats = (page) =>
+  page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)).people[0].rounds,
+    KEY,
+  );
+
+test("muted play, replay and zero scores persist per song, leaving does not finish a round", async ({
+  page,
+}) => {
+  await enter(page, "ballet");
+  const chooser = page.locator("#song");
+  await expect(chooser.locator("option")).toHaveText(songs.map((s) => s.title));
+  await chooser.selectOption("march");
+  await click(page, "#start");
+  await click(page, "#pause");
+  await click(page, "#leave");
+  expect(await stats(page)).toEqual({});
+  await click(page, "[data-door=ballet]");
+  for (const song of [songs[2], songs[1], songs[0]]) {
+    await chooser.selectOption(song.id);
+    await expect(page.locator("#personal")).toHaveText("30 seconds");
+    await click(page, "#start");
+    await expect(page.locator("audio")).toHaveCount(0);
+    await expect(page.locator(".lane")).toHaveCount(4);
+    await page.clock.fastForward(1530);
+    if (song.id === "march") await page.keyboard.press("d");
+    await page.clock.fastForward(28600);
+    await expect(page.locator(".result-stats strong").last()).toHaveText(
+      song.id === "march" ? "100" : "0",
+    );
+    if (song.id === "flowers") {
+      expect((await stats(page)).ballet.plays).toBe(1);
+      await click(page, "#next");
+      await expect(page.locator(".map-caption")).toContainText("Dojang");
+      await click(page, "[data-door=ballet]");
+    } else {
+      await click(page, "#again");
+      await expect(chooser).toHaveValue(song.id);
+      await expect(page.locator("#personal")).toContainText("Best score");
+    }
+  }
+  await page.clock.resume();
+  await page.reload();
+  await open(page, "ballet");
+  expect((await stats(page)).ballet.songs).toEqual({
+    "sugar-plum": 0,
+    march: 100,
+    flowers: 0,
+  });
+  await chooser.selectOption("march");
+  await expect(page.locator("#personal")).toContainText("Best score 100");
+});
+
+test("wrong lanes, misses and early releases break a streak without ending play", async ({
+  page,
+}) => {
+  await enter(page, "ballet");
+  await click(page, "#start");
+  const notes = songs[0].cues;
+  let pos = 0;
+  async function at(i) {
+    const target = Math.round(1000 * notes[i].at);
+    await page.clock.fastForward(target - pos);
+    pos = target;
+    return "dfjk"[notes[i].lane];
+  }
+  await page.keyboard.press(await at(0));
+  await page.keyboard.press(await at(1));
+  await expect(page.locator("#combo")).toHaveText("×2");
+  await at(2);
+  await page.keyboard.press("k");
+  await expect(page.locator("#combo")).toHaveText("");
+  await page.keyboard.press(await at(3));
+  await expect(page.locator("#feedback")).toHaveText("A little longer");
+  await expect(page.locator("#points")).toHaveText("200");
+  await page.keyboard.press(await at(4));
+  await page.keyboard.press(await at(5));
+  await expect(page.locator("#combo")).toHaveText("×2");
+  await at(7);
+  await expect(page.locator("#combo")).toHaveText("");
+  await expect(page.locator("#points")).toHaveText("400");
+});
+
+test("music drives the line through seeks, pause and resume on all three recordings", async ({
+  page,
+}) => {
+  await enter(page, "ballet", true);
+  test.setTimeout(90000);
+  for (const song of songs) {
+    await page.locator("#song").selectOption(song.id);
+    await page.locator("#start").click();
+    const file = page.locator("audio");
+    await expect
+      .poll(() => file.evaluate((a) => a.currentTime), { timeout: 16000 })
+      .toBeGreaterThan(0.1);
+    expect(await file.evaluate((a) => a.duration)).toBeCloseTo(
+      song.duration,
+      1,
+    );
+    for (const i of [
+      0,
+      Math.floor(song.cues.length / 2),
+      song.cues.length - 1,
+    ]) {
+      const cue = song.cues[i];
+      // Freeze the media clock independently. The game must follow audio,
+      // even when wall time has moved on by several frames.
+      await file.evaluate(async (a, at) => {
+        a.pause();
+        await new Promise((resolve) => {
+          a.onseeked = resolve;
+          a.currentTime = at;
+        });
+      }, cue.at);
+      const lane = page.locator(".lane").nth(cue.lane);
+      const tile = lane.locator(".tile:visible").first();
+      await expect
+        .poll(() =>
+          tile.evaluate((node) => {
+            const parent = node.parentElement.getBoundingClientRect();
+            return Math.abs(
+              node.getBoundingClientRect().bottom -
+                (parent.top + 0.8 * parent.height),
+            );
+          }),
+        )
+        .toBeLessThan(2);
+      await page.locator("#pause").click();
+      const saved = await file.evaluate((a) => a.currentTime);
+      await page.waitForTimeout(90);
+      expect(await file.evaluate((a) => a.currentTime)).toBe(saved);
+      await page.locator("#resume").click();
+      await expect
+        .poll(() => file.evaluate((a) => a.currentTime))
+        .toBeGreaterThan(saved);
+    }
+    await expect(page.locator("#again")).toBeVisible();
+    await page.locator("#again").click();
+  }
+});
+
+async function swipe(page, points, action = "pointerup") {
+  const area = page.locator("#arena");
+  async function send(type, [clientX, clientY]) {
+    await area.dispatchEvent(type, {
+      clientX,
+      clientY,
+      button: 0,
+      pointerId: 7,
+      isPrimary: true,
+      pointerType: "touch",
+    });
+  }
+  await send("pointerdown", points[0]);
+  for (const p of points.slice(1)) await send("pointermove", p);
+  if (action) await send(action, points.at(-1));
+}
+async function center(node) {
+  const { x, y, width, height } = await node.boundingBox();
+  return [x + width / 2, y + height / 2, width * 0.55];
+}
+
+test("one fast touch cuts two treats once, leaves a fading trail, and misses reset the combo", async ({
+  page,
+}) => {
+  await enter(page, "dojang");
+  await click(page, "#start");
+  await page.clock.fastForward(1100);
+  const [x, y, r] = await center(page.locator(".treat").first());
+  const [right] = await center(page.locator(".treat").last());
+  const opaque = () =>
+    page.locator("#targets canvas").evaluate((node) =>
+      node
+        .getContext("2d")
+        .getImageData(0, 0, node.width, node.height)
+        .data.some((v) => v > 0),
+    );
+  await swipe(page, [
+    [x - r, y],
+    [right + r, y],
+    [x - r, y],
+  ]);
+  await expect(page.locator("#points")).toHaveText("125");
+  await expect(page.locator("#combo")).toHaveText("×2");
+  await expect(page.locator(".treat")).toHaveCount(0);
+  await page.clock.runFor(90);
+  expect(await opaque()).toBe(true);
+  await page.clock.fastForward(850);
+  expect(await opaque()).toBe(false);
+  await page.clock.fastForward(3000);
+  await expect(page.locator("#combo")).toHaveText("");
+  await expect(page.locator("#points")).toHaveText("125");
+});
+
+for (const direction of [1, -1, 0])
+  test(
+    "a curved swipe through the marked mint " +
+      (direction === 1
+        ? "follows the line"
+        : direction === -1
+          ? "earns the reverse bonus"
+          : "scores across the line"),
+    async ({ page }) => {
+      await enter(page, "dojang");
+      await click(page, "#start");
+      await page.clock.fastForward(3400);
+      const [x, y, r] = await center(page.locator(".treat[data-line='0']"));
+      const dx = direction * r,
+        dy = direction ? 0 : r;
+      await swipe(page, [
+        [x - dx + dy * 0.6, y - dy - dx * 0.6],
+        [x - dx, y - dy],
+        [x + dx, y + dy],
+      ]);
+      await expect(page.locator("#points")).toHaveText(direction ? "75" : "50");
+    },
+  );
+
+test("a stationary touch, cancellation and pause cannot carry a swipe into another treat", async ({
+  page,
+}) => {
+  await enter(page, "dojang");
+  await click(page, "#start");
+  await page.clock.fastForward(1100);
+  const [x, y, r] = await center(page.locator(".treat").first());
+  const area = page.locator("#arena");
+  const move = () =>
+    area.dispatchEvent("pointermove", {
+      pointerId: 7,
+      clientX: x + r,
+      clientY: y,
+    });
+  await swipe(page, [
+    [x, y],
+    [x, y],
+  ]);
+  await swipe(page, [[x - r, y]], "pointercancel");
+  await move();
+  await swipe(page, [[x - r, y]], null);
+  await click(page, "#pause");
+  await click(page, "#resume");
+  await move();
+  await expect(page.locator("#points")).toHaveText("0");
+  await swipe(page, [
+    [x - r, y],
+    [x + r, y],
+  ]);
+  await expect(page.locator("#points")).toHaveText("50");
+});
+
+test("touch holds survive a pause when the same ribbon is picked back up", async ({
+  page,
+}) => {
+  await enter(page, "ballet");
+  await click(page, "#start");
+  const note = songs[0].cues.find((c) => c.hold);
+  const key = page.locator(".lane").nth(note.lane);
+  const down = () =>
+    key.dispatchEvent("pointerdown", {
+      pointerType: "touch",
+      pointerId: 4,
+      isPrimary: true,
+      button: 0,
+    });
+  await page.clock.fastForward(Math.round(note.at * 1000));
+  await down();
+  await page.clock.runFor(145);
+  await click(page, "#pause");
+  await page.clock.fastForward(4500);
+  await expect(page.locator("#points")).toHaveText("0");
+  await click(page, "#resume");
+  await down();
+  await page.clock.fastForward(600);
+  await expect(page.locator("#points")).toHaveText("150");
+});
+
+test("a treat rising through a fading swipe cannot score", async ({ page }) => {
+  await enter(page, "dojang");
+  await click(page, "#start");
+  const { x, y, width, height } = await page.locator("#arena").boundingBox();
+  const line = y + height * 0.84;
+  await swipe(page, [
+    [x + 10, line],
+    [x + width - 10, line],
+  ]);
+  await page.clock.fastForward(170);
+  const box = await page.locator(".treat").first().boundingBox();
+  expect(box.y).toBeLessThan(line);
+  expect(box.y + box.height).toBeGreaterThan(line);
+  await expect(page.locator("#points")).toHaveText("0");
+  await expect(page.locator(".treat")).toHaveCount(2);
+});

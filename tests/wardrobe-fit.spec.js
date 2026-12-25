@@ -473,3 +473,116 @@ test("earrings sit under long hair and the pearl pins move to the bun", async ({
   expect(counts.bun.bun).toBeGreaterThan(6);
   expect(counts.crop.temple).toBeGreaterThan(6);
 });
+
+test("the open vest leaves the moving sleeves intact just past each armhole", async ({
+  page,
+}) => {
+  const issues = await page.evaluate(async () => {
+    const { figure, index, delta, skeleton, sampleMotion, chestPoint, pixel } =
+      window.wardrobeProbe;
+    const issues = [];
+    for (const art of [
+      "cotton-wrap",
+      "jacket",
+      "amethyst-bodice",
+      "moth-tee",
+    ]) {
+      const top = index("top", art);
+      const normal = await figure({ top, skin: 4 });
+      const vest = await figure({ top, skin: 4, accessories: ["patch-vest"] });
+      for (const pose of [
+        sampleMotion("ballet", 0),
+        sampleMotion("ballet", 0.32),
+        sampleMotion("ballet", 0.63),
+        sampleMotion("dojang", 0.37),
+      ]) {
+        const plain = normal(pose),
+          dressed = vest(pose);
+        const rig = skeleton(pose);
+        for (const {
+          bones: [root, elbow],
+        } of rig.arms) {
+          const mid = chestPoint(
+            root.map((v, i) => v + (elbow[i] - v) * 0.54),
+            rig.chest,
+          );
+          if (
+            delta(plain, dressed, ...mid) > 12 ||
+            dressed.data[pixel(dressed, ...mid) + 3] < 200
+          )
+            issues.push([art, mid]);
+        }
+      }
+    }
+    return issues;
+  });
+  expect(issues).toEqual([]);
+});
+
+test("both long hems cover shoe uppers while toes stay visible through the kick", async ({
+  page,
+}) => {
+  const issues = await page.evaluate(async () => {
+    const { figure, index, clothes, delta, skeleton, sampleMotion, pixel } =
+      window.wardrobeProbe;
+    const issues = [];
+    for (const art of ["trousers", "dobok-trousers"]) {
+      const bottom = index("bottom", art);
+      for (const warm of [false, true]) {
+        const wardrobe = await Promise.all(
+          clothes.feet.map((_, feet) =>
+            figure({
+              bottom,
+              feet,
+              skin: 4,
+              accessories: warm ? ["striped-warmers"] : [],
+            }),
+          ),
+        );
+        for (const t of [0, 0.26, 0.36, 0.5, 0.86]) {
+          const motion = sampleMotion("dojang", t),
+            rig = skeleton(motion);
+          const frames = wardrobe.map((render) => render(motion));
+          const base = frames[index("feet", null)];
+          const [, knee, ankle] = rig.legs[1];
+          const dir = Math.atan2(ankle[1] - knee[1], ankle[0] - knee[0]);
+          for (const [i, frame] of frames.entries()) {
+            const name = clothes.feet[i].name;
+            // Boots and skates tuck the warmer higher. Compare the
+            // same knit length so that the stripe phase also matches.
+            const ref =
+              warm && ["boots", "figure-skate"].includes(clothes.feet[i].art)
+                ? frames[index("feet", "boots")]
+                : base;
+            for (const dist of warm ? [16, 20] : [3, 5, 7, 9]) {
+              const at = [
+                ankle[0] - Math.cos(dir) * dist,
+                ankle[1] - Math.sin(dir) * dist,
+              ];
+              if (delta(ref, frame, ...at) > 8)
+                issues.push([art, name, warm, t, "upper", dist]);
+            }
+            // A visible area near the toe changes with footwear. Rotation
+            // here is the shoe angle, independent of the shin/cuff angle.
+            let visible = 0;
+            for (let u = 7; u < 16; u += 0.5)
+              for (let v = 0; v < 11; v += 0.5) {
+                const x =
+                  ankle[0] + u * Math.cos(rig.foot) - v * Math.sin(rig.foot);
+                const y =
+                  ankle[1] + u * Math.sin(rig.foot) + v * Math.cos(rig.foot);
+                if (
+                  frame.data[pixel(frame, x, y) + 3] > 160 &&
+                  (frame === base || delta(base, frame, x, y) > 15)
+                )
+                  visible++;
+              }
+            if (visible < 9) issues.push([art, name, warm, t, "toe", visible]);
+          }
+        }
+      }
+    }
+    return issues;
+  });
+  expect(issues).toEqual([]);
+});

@@ -14,10 +14,11 @@ import {
   finishedVillage,
   balletHit,
   heldLongEnough,
-  crossPad,
+  slicePath,
+  followsLine,
   cleanName,
 } from "../site/js/rules.js";
-import { chart } from "../site/js/chart.js";
+import { songs } from "../site/js/chart.js";
 test("profiles, replay and configurable completion", () => {
   const a = newRecipient("River", "a"),
     b = newRecipient("Robin", "b");
@@ -41,20 +42,53 @@ test("cue precision, hold length and recorded chart", () => {
   assert.equal(balletHit(note, 5.31), 0);
   assert.ok(heldLongEnough(note, 5.77));
   assert.equal(heldLongEnough(note, 5.1), false);
-  assert.ok(chart.some((c) => c.hold > 0));
-  for (const [i, c] of chart.entries()) {
-    assert.ok(c.at + c.hold < 30);
-    if (i) assert.ok(c.at > chart[i - 1].at + chart[i - 1].hold);
+  assert.equal(songs.length, 3);
+  for (const song of songs) {
+    const chart = song.cues;
+    assert.ok(chart.some((c) => c.hold >= 0.5));
+    assert.deepEqual(
+      [...new Set(chart.map((c) => c.lane))].sort(),
+      [0, 1, 2, 3],
+    );
+    for (const [i, c] of chart.entries()) {
+      assert.ok(c.at >= 1.5 && c.at + c.hold < song.duration);
+      if (i) assert.ok(c.at - chart[i - 1].at - chart[i - 1].hold >= 0.3);
+    }
   }
 });
-test("swipe must travel through a pad in its indicated direction", () => {
+test("swipe lines score in either direction and cannot extend past the fingertip", () => {
   const a = { x: 0, y: 40 },
     b = { x: 100, y: 40 },
-    pad = { x: 50, y: 45 };
-  assert.ok(crossPad(a, b, pad, 20, "right"));
-  assert.equal(crossPad(a, b, pad, 20, "left"), false);
-  assert.equal(crossPad(b, b, pad, 20, "down"), false);
-  assert.equal(crossPad(a, b, { x: 50, y: 100 }, 20, "right"), false);
+    center = { x: 45, y: 42 };
+  for (const [start, end] of [
+    [a, b],
+    [b, a],
+  ]) {
+    const path = slicePath(start, end, center);
+    assert.equal(path.x, 45);
+    assert.equal(path.y, 40);
+    assert.ok(followsLine(path.angle, 0));
+    assert.equal(followsLine(path.angle, null), false);
+    assert.equal(followsLine(path.angle, Math.PI / 2), false);
+  }
+  assert.equal(slicePath(a, b, { x: 105, y: 45 }).x, 100);
+  assert.equal(slicePath(b, b, center), null);
+});
+test("song records are separate from legacy scores and other recipients", () => {
+  const a = newRecipient("Aspen", "one"),
+    b = newRecipient("Rowan", "two");
+  finishRound(a, "ballet", 1200);
+  finishRound(a, "dojang", 0);
+  finishRound(a, "ballet", 500, "march");
+  finishRound(a, "ballet", 100, "march");
+  finishRound(a, "ballet", 0, "flowers");
+  assert.deepEqual(a.rounds.ballet, {
+    best: 1200,
+    plays: 4,
+    songs: { march: 500, flowers: 0 },
+  });
+  assert.ok(finishedVillage(a));
+  assert.deepEqual(b.rounds, {});
 });
 
 test("legacy looks acquire independent color choices", () => {

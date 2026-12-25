@@ -1,6 +1,6 @@
 import { staticMotion } from "./rig.js?v=shoulders";
-import { drawRigged } from "./rig-figure.js?v=shoulders";
-import { buildings, normalizeLook } from "./rules.js?v=shoulders";
+import { drawRigged } from "./rig-figure.js?v=noel";
+import { buildings, normalizeLook } from "./rules.js?v=noel";
 import { complexions, dyes, irises, drawHead } from "./portrait.js?v=shoulders";
 import { bareFoot } from "./figure.js?v=shoulders";
 import { clothes, accessoryPieces } from "./wardrobe.js?v=shoulders";

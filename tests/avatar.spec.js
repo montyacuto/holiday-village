@@ -83,7 +83,7 @@ test("a returning recipient can edit four independent appearance settings", asyn
     const matches = await doll.evaluate(
       async (shown, { look, pose }) => {
         const { avatar } = await import(
-          new URL("js/art.js?v=pirouette", document.baseURI)
+          new URL("js/art.js?v=noel", document.baseURI)
         );
         const expected = document.createElement("canvas");
         expected.style.cssText = `position:fixed;left:-10000px;width:${shown.clientWidth}px`;
@@ -115,7 +115,7 @@ test("hair registers to one face, and clothing covers the same joints in every p
   await page.goto("./");
   const issues = await page.evaluate(async (start) => {
     const { avatar, frameWidth, frameInset } = await import(
-      new URL("js/art.js?v=pirouette", document.baseURI)
+      new URL("js/art.js?v=noel", document.baseURI)
     );
     const c = document.createElement("canvas");
     c.style.width = "160px";
@@ -453,12 +453,15 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     await page.getByRole("slider").fill("420");
     const matches = await page.locator(".rehearsal .doll").evaluate(
       async (shown, { look, id }) => {
-        const { prepareAvatar } = await import("./js/art.js?v=pirouette"),
+        const { prepareAvatar } = await import("./js/art.js?v=noel"),
           { sampleMotion } = await import("./js/rig.js?v=shoulders");
         const other = document.createElement("canvas");
         other.style.cssText = `position:absolute;left:-2000px;width:${shown.clientWidth}px`;
         document.body.append(other);
         const expected = await prepareAvatar(other, look);
+        // Reproduce the initial pose and the scrub on the reference canvas.
+        // WebKit can round a first paint differently from a repaint.
+        expected.draw(sampleMotion(id, 0));
         expected.draw(sampleMotion(id, 0.42));
         const pixels = (canvas) =>
           canvas

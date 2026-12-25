@@ -108,17 +108,18 @@ for (const [id, preset] of [
       await page.clock.install({ time: new Date("2026-12-25T12:00:00Z") });
       await page.clock.pauseAt(new Date("2026-12-25T12:00:01Z"));
       await page.locator("#start").dispatchEvent("click");
-      const doll = page.locator("#arena canvas");
+      const doll = page.locator("#arena .doll");
       await expect(doll).toHaveAttribute("data-painted", "true");
-      await page.clock.runFor(id === "ballet" ? 1530 : 30);
+      await page.clock.runFor(id === "ballet" ? 1530 : 1000);
       const idle = await snap(doll);
       if (id === "ballet")
         await page
-          .locator("#dance-key")
+          .locator(".lane")
+          .nth(1)
           .dispatchEvent("keydown", { key: "Enter" });
       else
         await page
-          .locator(".pad")
+          .locator(".treat")
           .first()
           .dispatchEvent("keydown", { key: "ArrowRight" });
       await expect(page.locator("#points")).not.toHaveText("0");
@@ -143,10 +144,10 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=pirouette"),
+        await import("./js/art.js?v=noel"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
-      { defaultLook } = await import("./js/rules.js?v=shoulders");
+      { defaultLook } = await import("./js/rules.js?v=noel");
     const issues = [];
     for (const [name, id] of [
       ["ballet", 0],
@@ -205,10 +206,10 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=pirouette"),
+        await import("./js/art.js?v=noel"),
       { sampleMotion, skeleton } = await import("./js/rig.js?v=shoulders"),
       { clothes } = await import("./js/wardrobe.js?v=shoulders"),
-      { defaultLook } = await import("./js/rules.js?v=shoulders");
+      { defaultLook } = await import("./js/rules.js?v=noel");
     const canvas = document.createElement("canvas");
     canvas.style.width = "200px";
     document.body.append(canvas);
@@ -293,9 +294,9 @@ test("both bracelets stay visible over arm warmers and follow the moving wrists"
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=pirouette"),
+        await import("./js/art.js?v=noel"),
       { skeleton, sampleMotion } = await import("./js/rig.js?v=shoulders"),
-      { defaultLook } = await import("./js/rules.js?v=shoulders");
+      { defaultLook } = await import("./js/rules.js?v=noel");
     const pieces = [
       ["zipper-warmers"],
       ["zipper-warmers", "stud-cuff"],

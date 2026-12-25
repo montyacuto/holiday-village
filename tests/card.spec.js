@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { chart } from "../site/js/chart.js";
+import { songs } from "../site/js/chart.js";
 async function arrive(page, name = "River") {
   await page.goto("./");
   await page.getByLabel("Your name", { exact: true }).fill(name);
@@ -136,8 +136,8 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await page.getByRole("button", { name: "Start dancing" }).click();
   let position = 0;
   const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
-  const key = page.getByRole("button", { name: "Tap or hold" });
-  for (const cue of chart.slice(0, 4)) {
+  for (const cue of songs[0].cues.slice(0, 4)) {
+    const key = page.locator(".lane").nth(cue.lane);
     const target = Math.round(cue.at * 1000);
     await page.clock.runFor(target - position);
     position = target;
@@ -167,7 +167,8 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await expect(page.locator(".map-caption")).toContainText("Dojang");
   await door(page, "dojang");
   await page.getByRole("button", { name: "Start training" }).click();
-  const pad = await page.locator(".pad").first().boundingBox();
+  await page.clock.fastForward(1100);
+  const pad = await page.locator(".treat").first().boundingBox();
   const y = pad.y + pad.height / 2;
   await page.mouse.move(pad.x - 2, y);
   await page.mouse.down();
@@ -197,7 +198,7 @@ test("audio loads and begins on the dance button; mobile content fits", async ({
   await page.getByRole("button", { name: "Enter the village" }).click();
   await door(page, "ballet");
   const audio = page.waitForResponse(
-    (r) => r.url().endsWith("/assets/ballet.mp3") && r.ok(),
+    (r) => r.url().endsWith("/assets/sugar-plum.mp3") && r.ok(),
   );
   await page.getByRole("button", { name: "Start dancing" }).click();
   await audio;

@@ -25,11 +25,33 @@ createServer(async (req, res) => {
       return;
     }
     const data = await readFile(path);
-    res.writeHead(200, {
+    const headers = {
       "Content-Type": types[extname(path)] || "application/octet-stream",
-      "Content-Length": data.length,
-    });
-    res.end(data);
+      "Accept-Ranges": "bytes",
+    };
+    // Browser media elements use byte ranges to seek in an MP3.
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+    if (range) {
+      const start = Number(range[1]);
+      const end = Math.min(
+        range[2] ? Number(range[2]) : data.length - 1,
+        data.length - 1,
+      );
+      if (start > end) {
+        res.writeHead(416, { "Content-Range": "bytes */" + data.length });
+        res.end();
+        return;
+      }
+      res.writeHead(206, {
+        ...headers,
+        "Content-Range": `bytes ${start}-${end}/${data.length}`,
+        "Content-Length": end - start + 1,
+      });
+      res.end(data.subarray(start, end + 1));
+    } else {
+      res.writeHead(200, { ...headers, "Content-Length": data.length });
+      res.end(data);
+    }
   } catch {
     res.writeHead(404).end();
   }

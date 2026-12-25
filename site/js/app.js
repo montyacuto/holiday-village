@@ -1,10 +1,11 @@
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=holly";
+import { songs } from "./chart.js?v=noel";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=noel";
 import {
   openLetter,
   unfoldCard,
   showMapLabels,
   enterBuilding,
-} from "./transitions.js?v=kicks";
+} from "./transitions.js?v=noel";
 import {
   outfits,
   clothes,
@@ -20,7 +21,7 @@ import {
   cleanName,
   finishRound,
   finishedVillage,
-} from "./rules.js?v=shoulders";
+} from "./rules.js?v=noel";
 import {
   town,
   scenery,
@@ -28,8 +29,8 @@ import {
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=pirouette";
-import { playRound } from "./games.js?v=holly";
+} from "./art.js?v=noel";
+import { playRound } from "./games.js?v=noel";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -387,17 +388,18 @@ function rehearsal(look, move, onLeave, label) {
 const studio = {
   ballet: {
     title: "Ballet Studio",
-    instruction: "Tap when a star hits the line. Hold until the ribbon passes.",
+    instruction:
+      "Tap the lane when a tile hits the gold line. Hold pink ribbons to the end.",
     start: "Start dancing",
   },
   dojang: {
     title: "Dojang",
     instruction:
-      "Swipe along the arrows. Hit several pads in one swipe for a combo!",
+      "Slice the treats any way you like. Follow the glowing lines for bonus points!",
     start: "Start training",
   },
 };
-function gameIntro(id) {
+function gameIntro(id, song = songs[0]) {
   const g = studio[id],
     stats = person.rounds[id];
   page(
@@ -406,8 +408,9 @@ function gameIntro(id) {
       <h1>${g.title}</h1>
       <div class="intro-stage ${id}"><canvas width="216" height="250" class="doll" aria-label="Your avatar ready to play" role="img"></canvas></div>
       <div class="game-brief stationery">
+        ${id === "ballet" ? `<div class="music"><select aria-label="Choose music" id="song">${songs.map((s) => `<option value="${s.id}">${s.title}</option>`).join("")}</select></div>` : ""}
         <p>${g.instruction}</p>
-        <small>30 seconds${stats ? " · Best score " + stats.best : ""}</small>
+        <small id="personal">30 seconds${stats ? " · Best score " + stats.best : ""}</small>
         <div class="brief-actions">
           <button class="primary" id="start">${g.start}</button>
           ${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}
@@ -422,6 +425,17 @@ function gameIntro(id) {
   bind("#back", map);
   const mute = app.querySelector("#mute");
   if (mute) {
+    const select = app.querySelector("#song");
+    select.value = song.id;
+    select.onchange = () => {
+      song = songs.find((s) => s.id === select.value);
+      const best = stats?.songs?.[song.id];
+      app.querySelector("#personal").textContent =
+        song.duration +
+        " seconds" +
+        (best == null ? "" : " · Best score " + best);
+    };
+    select.onchange();
     const label = () =>
       (mute.textContent = saved.muted ? "Sound off" : "Sound on");
     label();
@@ -431,21 +445,20 @@ function gameIntro(id) {
       label();
     };
   }
-  bind("#start", () => game(id));
+  bind("#start", () => game(id, mute ? song : null));
   return painted;
 }
-function game(id) {
+function game(id, song) {
   const g = studio[id];
   page(
     `<section class="module play-module room-${id}" aria-label="${g.title}">
       ${scenery(id + "-room")}
       <button id="pause" class="back">Pause</button>
-      <div class="scorebar"><span><b id="points">0</b> points</span><span id="clock">30s</span></div>
+      <div class="scorebar"><span><b id="points">0</b> points</span><span id="combo"></span><output id="feedback"></output><span id="clock">30s</span></div>
       <div id="arena" class="arena ${id}" aria-label="${g.title} play area">
         <canvas width="216" height="250" class="doll" role="img" aria-label="Your avatar"></canvas>
-        <div id="targets"></div><output id="feedback"></output>
+        <div id="targets"></div>
       </div>
-      ${id === "ballet" ? '<div class="lane" aria-hidden="true"><div class="strike-line"></div><div id="cues"></div></div><button class="dance-key" id="dance-key">Tap or hold</button>' : ""}
       <div class="pause-panel" hidden>
         <div class="pause-note stationery">
           <h2>Paused</h2>
@@ -463,14 +476,15 @@ function game(id) {
     saved.muted,
     (score) => {
       const wasComplete = finishedVillage(person);
-      finishRound(person, id, score);
+      finishRound(person, id, score, song?.id);
       save();
-      result(id, score, !wasComplete && finishedVillage(person));
+      result(id, score, !wasComplete && finishedVillage(person), song);
     },
     map,
+    song,
   );
 }
-function result(id, score, unlocked) {
+function result(id, score, unlocked, song) {
   page(
     `<section class="module result room-${id}">
       ${scenery(id + "-room")}
@@ -479,7 +493,7 @@ function result(id, score, unlocked) {
       <div class="result-note stationery">
         <div class="result-stats">
           <div><strong>${score}</strong><span>Score</span></div>
-          <div><strong>${person.rounds[id].best}</strong><span>Personal best</span></div>
+          <div><strong>${song ? person.rounds[id].songs[song.id] : person.rounds[id].best}</strong><span>Personal best</span></div>
         </div>
         <button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button>
         <button class="text-button" id="again">Play again</button>
@@ -489,7 +503,7 @@ function result(id, score, unlocked) {
   );
   art(".doll", (c) => avatar(c, person.look, id === "ballet" ? "bow" : "kick"));
   bind("#next", unlocked ? finale : map);
-  bind("#again", () => gameIntro(id));
+  bind("#again", () => gameIntro(id, song));
 }
 function finale() {
   page(
