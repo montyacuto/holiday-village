@@ -1,4 +1,4 @@
-import { avatar } from "./art.js";
+import { avatar } from "./art.js?v=illustrated";
 import { balletHit, heldLongEnough, crossPad } from "./rules.js";
 import { chart } from "./chart.js";
 

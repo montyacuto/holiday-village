@@ -8,9 +8,10 @@ async function arrive(page, name = "River") {
 }
 async function openCard(page, name) {
   await page.getByRole("button", { name: "Open envelope for " + name }).click();
-  await page
-    .getByRole("button", { name: /Open the wardrobe|Visit the village/ })
-    .click();
+  await page.getByRole("button", { name: "Open holiday card" }).click();
+  const studio = page.locator('.map-door[data-door="ballet"]');
+  await expect(studio).toBeVisible();
+  if (await studio.isDisabled()) await door(page, "wardrobe");
 }
 const menu = (page) =>
   page.getByRole("button", { name: "Recipients", exact: true }).click();

@@ -9,6 +9,7 @@ const types = {
   ".html": "text/html",
   ".mp3": "audio/mpeg",
   ".svg": "image/svg+xml",
+  ".webp": "image/webp",
 };
 createServer(async (req, res) => {
   try {

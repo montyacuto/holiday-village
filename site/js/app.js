@@ -7,8 +7,8 @@ import {
   finishRound,
   finishedVillage,
 } from "./rules.js";
-import { village, avatar } from "./art.js";
-import { playRound } from "./games.js";
+import { town, avatar, choicePicture } from "./art.js?v=illustrated";
+import { playRound } from "./games.js?v=illustrated";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -48,6 +48,9 @@ function page(html, scene) {
   clearTimeout(animationTimer);
   resizeArt?.disconnect();
   resizeArt = null;
+  const immersed = !["entry", "envelope", "greeting"].includes(scene);
+  document.body.classList.toggle("immersed", immersed);
+  document.body.dataset.scene = scene;
   app.dataset.scene = scene;
   app.innerHTML = html;
   menu.hidden = !person;
@@ -68,14 +71,13 @@ function backButton() {
   return '<button class="back" id="back">‹ &nbsp; Village</button>';
 }
 function postcard() {
-  return '<figure class="postcard"><div class="print-frame"><canvas class="landscape" role="img" aria-label="A snowy village of three paper buildings beside a frozen pond"></canvas></div><figcaption><span>Winter Village</span><i aria-hidden="true">✶</i></figcaption></figure>';
+  return `<figure class="postcard"><div class="print-frame">${town()}</div><figcaption><span>Winter Village</span><i aria-hidden="true">✶</i></figcaption></figure>`;
 }
 function entry() {
   page(
     `<section class="entry spread"><div class="art-side">${postcard()}</div><div class="entry-body"><p class="rubric">A holiday card</p><h1>Who are you?</h1><p class="intro">Your name goes on the envelope.</p><form><label for="first-name">Your name</label><input id="first-name" name="recipient" autocomplete="off" maxlength="40" required placeholder="First name or nickname"><button class="primary" type="submit">Address envelope <span aria-hidden="true">✉</span></button></form>${person ? '<button class="text-button" id="cancel">Back to my card</button>' : ""}</div></section>`,
     "entry",
   );
-  art(".landscape", (c) => village(c));
   bind("#cancel", envelope);
   app.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
@@ -99,33 +101,76 @@ function entry() {
     envelope();
   };
 }
+const reducedMotion = () =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
 function envelope() {
   page(
-    `<section class="letter-view"><h1>Your holiday post</h1><button class="envelope" aria-label="Open envelope for ${name()}"><span class="postage" aria-hidden="true">✦</span><span class="address"><small>For</small>${name()}</span><span class="seal" aria-hidden="true">✶</span></button><p>Tap the envelope to open</p></section>`,
+    `<section class="letter-view"><h1>Your holiday post</h1><button class="envelope" aria-label="Open envelope for ${name()}"><span class="env-back"></span><span class="env-insert" aria-hidden="true">Happy holidays</span><span class="env-pocket"></span><span class="env-flap"></span><span class="postage" aria-hidden="true">✦</span><span class="address"><small>For</small>${name()}</span><span class="seal" aria-hidden="true">✶</span></button><p>Tap the envelope to open</p></section>`,
     "envelope",
   );
-  bind(".envelope", () => {
-    const el = app.querySelector(".envelope");
-    el.disabled = true;
-    el.classList.add("opened");
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) greeting();
-    else animationTimer = setTimeout(greeting, 410);
+  bind(".envelope", (e) => {
+    e.currentTarget.disabled = true;
+    e.currentTarget.classList.add("opened");
+    if (reducedMotion()) greeting();
+    else animationTimer = setTimeout(greeting, 740);
   });
 }
 function greeting() {
   page(
-    `<article class="greeting letter-paper"><div class="mini-landscape"><canvas class="landscape" aria-hidden="true"></canvas></div><p class="rubric">From Winter Village</p><h1>Happy holidays,<br><em>${name()}!</em></h1><p>A little village is waiting for you. Come make it yours.</p><button class="primary" id="enter">${person.dressed ? "Visit the village" : "Open the wardrobe"}</button></article>`,
+    `<section class="card-view"><button class="folded-card" aria-label="Open holiday card"><span class="card-inside" aria-hidden="true"><span class="inner-picture">${town(person.rounds)}</span></span><span class="card-cover"><span class="cover-art">${town(person.rounds)}</span><span class="card-lettering">Happy holidays,<br><em>${name()}!</em></span></span></button><p>Tap the card to open</p></section>`,
     "greeting",
   );
-  art(".landscape", (c) => village(c, person.rounds));
-  bind("#enter", () => (person.dressed ? map() : wardrobe()));
+  bind(".folded-card", (e) => {
+    const card = e.currentTarget;
+    card.disabled = true;
+    card.classList.add("unfolding");
+    const enterTown = () =>
+      map(
+        reducedMotion()
+          ? null
+          : card.querySelector(".inner-picture").getBoundingClientRect(),
+      );
+    if (reducedMotion()) enterTown();
+    else animationTimer = setTimeout(enterTown, 620);
+  });
 }
-function map() {
+function map(sourceRect = null) {
+  const completed = buildings.filter(
+    (b) => b.counts && person.rounds[b.id],
+  ).length;
   page(
-    `<section class="village-page"><div class="section-title"><div><p class="rubric">${name()}’s card</p><h1>Winter Village</h1></div></div><div class="map-picture"><canvas class="landscape" aria-label="Winter Village map" role="img"></canvas><div class="map-doors">${buildings.map((b) => `<button class="map-door" data-door="${b.id}"><span>${b.name}${person.rounds[b.id] ? " ✓" : ""}</span></button>`).join("")}</div></div><p class="map-caption">${buildings.filter((b) => b.counts && person.rounds[b.id]).length} of ${buildings.filter((b) => b.counts).length} game windows lit</p>${finishedVillage(person) ? '<button class="primary finale-button" id="wish">Read your holiday wish</button>' : ""}</section>`,
+    `<section class="village-page"><div class="map-picture">${town(person.rounds, { playable: true, dressed: person.dressed })}</div><div class="map-title"><p class="rubric">${name()}’s card</p><h1>Winter Village</h1></div><div class="map-foot"><p class="map-caption">${person.dressed ? `${completed} of ${buildings.filter((b) => b.counts).length} game windows lit` : "Start at the Wardrobe to create your avatar."}</p>${finishedVillage(person) ? '<button class="primary" id="wish">Read your holiday wish</button>' : ""}</div></section>`,
     "map",
   );
-  art(".landscape", (c) => village(c, person.rounds));
+  const view = app.querySelector(".village-page");
+  if (sourceRect instanceof DOMRect && sourceRect.width && !reducedMotion()) {
+    // Match the illustration inside the physical card, then enlarge it to the viewport.
+    const dest = view.getBoundingClientRect();
+    const inset = [
+      sourceRect.top - dest.top,
+      dest.right - sourceRect.right,
+      dest.bottom - sourceRect.bottom,
+      sourceRect.left - dest.left,
+    ]
+      .map((n) => n + "px")
+      .join(" ");
+    view.animate(
+      [
+        { inset, borderRadius: "5px" },
+        { inset: "0px", borderRadius: "0" },
+      ],
+      { duration: 730, easing: "cubic-bezier(.22,.76,.22,1)" },
+    );
+    for (const el of view.querySelectorAll(".map-title,.map-foot,.door-sign"))
+      el.animate(
+        [
+          { opacity: 0, offset: 0 },
+          { opacity: 0, offset: 0.48 },
+          { opacity: 1 },
+        ],
+        { duration: 780 },
+      );
+  }
   app
     .querySelectorAll("[data-door]")
     .forEach(
@@ -149,7 +194,7 @@ function wardrobe() {
   let field = "top";
   const draft = { ...person.look };
   page(
-    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><h1>The wardrobe</h1><div class="closet-layout"><div class="mirror"><canvas class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Clothing categories">${Object.entries(
+    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><h1>The wardrobe</h1><div class="closet-layout"><div class="dressing-floor"><div class="mirror"><canvas class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Clothing categories">${Object.entries(
       labels,
     )
       .map(
@@ -167,7 +212,7 @@ function wardrobe() {
     options.innerHTML = closet[field]
       .map(
         (n, i) =>
-          `<button aria-pressed="${draft[field] === i}" data-choice="${i}">${n}</button>`,
+          `<button aria-pressed="${draft[field] === i}" data-choice="${i}">${choicePicture(field, i, draft)}<span>${n}</span></button>`,
       )
       .join("");
     options.querySelectorAll("button").forEach(
@@ -224,7 +269,7 @@ function gameIntro(id) {
   const g = studio[id],
     stats = person.rounds[id];
   page(
-    `<section class="module game-module">${backButton()}<p class="rubric">${g.kicker}</p><h1>${g.title}</h1><div class="intro-stage ${id}"><div class="stage-decoration" aria-hidden="true"></div><canvas class="doll" aria-label="Your avatar ready to play" role="img"></canvas></div><div class="game-brief"><p>${g.instruction}</p><div class="brief-actions"><button class="primary" id="start">${g.start}</button>${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}</div><small>30 seconds${stats ? " · Personal best " + stats.best : ""}</small></div></section>`,
+    `<section class="module game-module room-${id}">${backButton()}<p class="rubric">${g.kicker}</p><h1>${g.title}</h1><div class="intro-stage ${id}"><canvas class="doll" aria-label="Your avatar ready to play" role="img"></canvas></div><div class="game-brief"><p>${g.instruction}</p><div class="brief-actions"><button class="primary" id="start">${g.start}</button>${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}</div><small>30 seconds${stats ? " · Personal best " + stats.best : ""}</small></div></section>`,
     "game-intro",
   );
   art(".doll", (c) =>
@@ -247,7 +292,7 @@ function gameIntro(id) {
 function game(id) {
   const g = studio[id];
   page(
-    `<section class="module play-module"><div class="game-top"><h1>${g.title}</h1><button id="pause" class="secondary">Pause</button></div><div class="scorebar"><span><b id="points">0</b> points</span><span id="clock">30s</span></div><div id="arena" class="arena ${id}" aria-label="${g.title} play area"><div class="stage-decoration" aria-hidden="true"></div><canvas class="doll" role="img" aria-label="Your avatar"></canvas><div id="targets"></div><output id="feedback"></output></div>${id === "ballet" ? '<div class="lane" aria-hidden="true"><div class="strike-line"></div><div id="cues"></div></div><button class="dance-key" id="dance-key">Tap / hold</button>' : '<p class="play-hint">Follow the arrows with your finger.</p>'}<div class="pause-panel" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button id="leave" class="text-button">Leave round</button></div></section>`,
+    `<section class="module play-module room-${id}"><div class="game-top"><h1>${g.title}</h1><button id="pause" class="secondary">Pause</button></div><div class="scorebar"><span><b id="points">0</b> points</span><span id="clock">30s</span></div><div id="arena" class="arena ${id}" aria-label="${g.title} play area"><canvas class="doll" role="img" aria-label="Your avatar"></canvas><div id="targets"></div><output id="feedback"></output></div>${id === "ballet" ? '<div class="lane" aria-hidden="true"><div class="strike-line"></div><div id="cues"></div></div><button class="dance-key" id="dance-key">Tap / hold</button>' : '<p class="play-hint">Follow the arrows with your finger.</p>'}<div class="pause-panel" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button id="leave" class="text-button">Leave round</button></div></section>`,
     "round",
   );
   stopRound = playRound(
@@ -266,7 +311,7 @@ function game(id) {
 }
 function result(id, score, unlocked) {
   page(
-    `<section class="module result"><p class="rubric">${studio[id].title}</p><h1>${id === "ballet" ? "Take a bow." : "Nice round."}</h1><div class="result-doll"><canvas class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div><div class="result-stats"><div><strong>${score}</strong><span>Round score</span></div><div><strong>${person.rounds[id].best}</strong><span>Personal best</span></div></div><button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button><button class="text-button" id="again">Play again</button></section>`,
+    `<section class="module result room-${id}"><p class="rubric">${studio[id].title}</p><h1>${id === "ballet" ? "Take a bow." : "Nice round."}</h1><div class="result-doll"><canvas class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div><div class="result-stats"><div><strong>${score}</strong><span>Round score</span></div><div><strong>${person.rounds[id].best}</strong><span>Personal best</span></div></div><button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button><button class="text-button" id="again">Play again</button></section>`,
     "result",
   );
   art(".doll", (c) => avatar(c, person.look, id === "ballet" ? "bow" : "kick"));
@@ -275,10 +320,9 @@ function result(id, score, unlocked) {
 }
 function finale() {
   page(
-    `<article class="greeting letter-paper finale"><div class="mini-landscape"><canvas class="landscape" aria-hidden="true"></canvas></div><p class="rubric">A holiday wish</p><h1>For ${name()},</h1><p>May the new year bring you a song you can dance to, a challenge worth a second try, and plenty of room to be yourself.</p><p class="signature">With love from Winter Village</p><button id="home" class="primary">Back to village</button></article>`,
+    `<article class="greeting letter-paper finale"><div class="mini-landscape">${town(person.rounds)}</div><p class="rubric">A holiday wish</p><h1>For ${name()},</h1><p>May the new year bring you a song you can dance to, a challenge worth a second try, and plenty of room to be yourself.</p><p class="signature">With love from Winter Village</p><button id="home" class="primary">Back to village</button></article>`,
     "finale",
   );
-  art(".landscape", (c) => village(c, person.rounds));
   bind("#home", map);
 }
 menu.onclick = () => {
