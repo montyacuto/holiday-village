@@ -445,12 +445,9 @@ function torso(c, top, pattern, skin, rig) {
   );
   path(c, "M75.7 57.3 Q80 62 84.4 57.5 L84.1 60.1 Q80 64.4 76 61.1Z", skin[0]);
   c.restore();
-  if (top.sleeve) {
-    c.save();
-    c.clip(opening);
+  // The undershirt extends under both lapels, including their antialiased edges.
+  if (top.sleeve)
     path(c, "M72 73.8 Q80 77 88 73.8 L87 83 H73Z", "#f5eddd", "#c0b5a3", 0.48);
-    c.restore();
-  }
   c.save();
   if (top.tucked)
     c.clip(
