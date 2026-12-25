@@ -1066,7 +1066,6 @@ h2 {
   box-shadow: inset 0 0 0 1px var(--forest);
   background: #e5ebda;
 }
-.options img,
 .style-sample {
   width: 100%;
   height: clamp(36px, 8dvh, 67px);
@@ -1107,14 +1106,34 @@ h2 {
   pointer-events: none;
   object-fit: contain;
 }
-.options .foot-sample {
+/* Fill the tray with equal rows. Short screens scroll before targets shrink. */
+.options:has(> .piece) {
+  row-gap: 4px;
+  grid-auto-rows: minmax(44px, 1fr);
+}
+.options[data-field="feet"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-height: 164px;
+}
+.accessory-section {
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+}
+.options .piece {
+  padding: 3px;
+  height: 100%;
+  min-height: 44px;
+}
+.accessory-section .piece {
+  height: clamp(48px, 8dvh, 76px);
+}
+.piece img,
+.piece .foot-sample {
   width: 100%;
-  height: clamp(31px, 6.2dvh, 58px);
+  height: 100%;
+  min-height: 0;
   object-fit: contain;
 }
-/* Leave room for long color and accessory names on narrow screens. */
-.options:is([data-field="hairColor"], [data-field="feet"]),
-.accessory-section {
+.options[data-field="hairColor"] {
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
 }
 .options[data-field="accessory"] {
@@ -1833,7 +1852,6 @@ dialog::backdrop {
   .options:is([data-field="skin"], [data-field="eye"]) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  .options img,
   .style-sample {
     height: clamp(31px, 6.2dvh, 52px);
   }
@@ -1993,7 +2011,6 @@ dialog::backdrop {
   .options button {
     min-height: 44px;
   }
-  .options img,
   .style-sample {
     height: 29px;
   }

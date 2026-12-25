@@ -70,7 +70,7 @@ test("card lettering, wardrobe labels and game directions fit a small phone", as
   }
   await page.locator("#visit").click();
 
-  // Even offscreen rows must contain their labels when the tray scrolls.
+  // Even offscreen rows must contain the pictures and any visible labels.
   for (const tab of [
     "Top",
     "Bottoms",
@@ -82,7 +82,7 @@ test("card lettering, wardrobe labels and game directions fit a small phone", as
   ]) {
     await page.getByRole("button", { name: tab, exact: true }).click();
     const overflow = await page
-      .locator(".options button span")
+      .locator(".options button span, .options .piece > *")
       .evaluateAll((labels) =>
         labels
           .filter((label) => {
@@ -94,7 +94,11 @@ test("card lettering, wardrobe labels and game directions fit a small phone", as
               label.scrollWidth > label.clientWidth + 1
             );
           })
-          .map((label) => label.textContent),
+          .map(
+            (label) =>
+              label.textContent ||
+              label.closest("button").getAttribute("aria-label"),
+          ),
       );
     expect(overflow, tab).toEqual([]);
   }

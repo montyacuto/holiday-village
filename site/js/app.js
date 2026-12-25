@@ -352,8 +352,14 @@ function wardrobe(initialLook = person.look, field = "top", scroll = {}) {
         : names.map((_, i) => i).filter((i) => names[i]);
     if (selectingOutfit || clothes[field])
       order.sort((a, b) => names[a].localeCompare(names[b], "en"));
-    const card = (i) =>
-      `<button aria-pressed="${isWorn(i)}" data-choice="${i}">${choicePicture(field, i)}<span>${names[i]}</span></button>`;
+    const card = (i) => {
+      const name = escape(names[i]);
+      const picture = choicePicture(field, i);
+      const attrs = `aria-pressed="${isWorn(i)}" data-choice="${i}"`;
+      return clothes[field]
+        ? `<button ${attrs} class="piece" aria-label="${name}">${picture}</button>`
+        : `<button ${attrs}>${picture}<span>${name}</span></button>`;
+    };
     if (extras) {
       const sections = [
         ["Outer layers", ["outer"]],
@@ -363,7 +369,7 @@ function wardrobe(initialLook = person.look, field = "top", scroll = {}) {
         ["Arms & legs", ["leftWrist", "rightWrist", "forearms", "calves"]],
       ];
       options.innerHTML =
-        `<div class="accessory-tools"><p>Tap an item again to remove it.</p><button data-choice="0">Clear all</button></div>` +
+        `<div class="accessory-tools"><p>Tap again to remove.</p><button data-choice="0">Clear all</button></div>` +
         sections
           .map(
             ([title, slots]) =>

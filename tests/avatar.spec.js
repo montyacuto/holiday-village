@@ -570,7 +570,26 @@ test("a new wardrobe sorts choices, clears old extras and restores a custom look
         : [choices];
     expect(groups.length).toBeGreaterThan(0);
     for (const group of groups) {
-      const names = await group.locator("button span").allTextContents();
+      const cards = await group.locator("button").evaluateAll((buttons) =>
+        buttons.map((button) => ({
+          text: button.textContent,
+          label: button.getAttribute("aria-label"),
+          picture: !!button.querySelector("img,canvas"),
+          height: button.offsetHeight,
+          width: button.offsetWidth,
+        })),
+      );
+      expect(cards.length).toBeGreaterThan(0);
+      for (const item of cards) {
+        expect(item.picture).toBe(true);
+        expect(Math.min(item.width, item.height)).toBeGreaterThanOrEqual(44);
+        if (tab === "Outfits") expect(item.text).toBeTruthy();
+        else {
+          expect(item.text).toBe("");
+          expect(item.label).toBeTruthy();
+        }
+      }
+      const names = cards.map((item) => item.label ?? item.text);
       expect(names).toEqual(
         [...names].sort((a, b) => a.localeCompare(b, "en")),
       );
