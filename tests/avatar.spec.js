@@ -354,6 +354,13 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
       await button(name).click();
   };
   await enter();
+  const mirror = await page.locator(".mirror").boundingBox();
+  const figure = await page.locator(".mirror canvas").boundingBox();
+  expect(figure.y).toBeGreaterThanOrEqual(mirror.y);
+  expect(figure.y + figure.height).toBeLessThanOrEqual(
+    mirror.y + mirror.height + 1,
+  );
+
   await button("Accessories").click();
   await expect(button("Silver chain")).toHaveAttribute("aria-pressed", "true");
   for (const name of [
