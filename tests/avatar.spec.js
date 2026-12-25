@@ -451,7 +451,7 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
   ]) {
     await button(title).click();
     await page.getByRole("slider").fill("420");
-    const matches = await page.locator(".rehearsal .doll").evaluate(
+    const comparison = await page.locator(".rehearsal .doll").evaluate(
       async (shown, { look, id }) => {
         const { prepareAvatar } = await import("./js/art.js?v=noel"),
           { sampleMotion } = await import("./js/rig.js?v=shoulders");
@@ -467,25 +467,49 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
           canvas
             .getContext("2d")
             .getImageData(0, 0, canvas.width, canvas.height).data;
-        const actual = pixels(shown),
-          reference = pixels(other);
-        // WebKit sometimes rounds a handful of antialiased edge samples
-        // differently on a redraw. Limit both the peak and the total error.
-        let error = 0;
-        const same =
-          shown.width === other.width &&
-          shown.height === other.height &&
-          actual.every((value, i) => {
-            const delta = Math.abs(value - reference[i]);
-            error += delta;
-            return delta <= 16 && error <= 255;
-          });
+        const actual = pixels(shown);
+        function difference() {
+          const reference = pixels(other);
+          let peak = 0,
+            total = 0,
+            excess = 0,
+            painted = 0;
+          // A one-level rounding difference across a textured panel can
+          // accumulate over many pixels. Bound the mean on painted pixels
+          // only, and retain a separate strict budget for larger errors.
+          for (let i = 0; i < actual.length; i++) {
+            if (i % 4 === 3 && (actual[i] || reference[i])) painted++;
+            const delta = Math.abs(actual[i] - reference[i]);
+            peak = Math.max(peak, delta);
+            total += delta;
+            excess += Math.max(0, delta - 2);
+          }
+          return { peak, mean: total / (4 * painted), excess };
+        }
+        const dressed = difference();
+        // Control for sensitivity with one of the smallest accessories.
+        const missing = await prepareAvatar(other, {
+          ...look,
+          accessories: look.accessories.filter((id) => id !== "stud-cuff"),
+        });
+        missing.draw(sampleMotion(id, 0.42));
+        const noCuff = difference();
         other.remove();
-        return same;
+        return {
+          dressed,
+          noCuff,
+          dimensions: [shown.width, shown.height, other.width, other.height],
+        };
       },
       { look, id },
     );
-    expect(matches).toBe(true);
+    const { dressed, noCuff, dimensions } = comparison;
+    const detail = id + " " + JSON.stringify(comparison);
+    expect(dimensions.slice(0, 2), detail).toEqual(dimensions.slice(2));
+    expect(dressed.peak, detail).toBeLessThanOrEqual(16);
+    expect(dressed.mean, detail).toBeLessThan(0.05);
+    expect(dressed.excess, detail).toBeLessThanOrEqual(255);
+    expect(noCuff.excess, detail).toBeGreaterThan(255);
   }
   await page.locator("#leave-rehearsal").click();
   await button("Enter the village").click();
