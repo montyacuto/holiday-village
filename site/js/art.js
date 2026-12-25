@@ -1,3 +1,4 @@
+import { buildings } from "./rules.js";
 // The village and dolls share a small palette of flat printing inks.
 const ink = "#203d3a",
   pine = "#235e51",
@@ -82,7 +83,7 @@ function windowBox(c, x, y, w, h, lit) {
 function shop(c, x, y, type, lit) {
   c.save();
   c.translate(x, y);
-  if (type === 0) {
+  if (type === "shop") {
     box(c, -46, -61, 92, 61, "#d78d72");
     shape(
       c,
@@ -120,7 +121,7 @@ function shop(c, x, y, type, lit) {
         [-28 + i * 12, -42],
         [-41 + i * 12, -42],
       ]);
-  } else if (type === 1) {
+  } else if (type === "studio") {
     box(c, -54, -76, 108, 76, "#e6ba76");
     box(c, -54, -10, 108, 10, "#b06c48");
     shape(
@@ -264,19 +265,20 @@ export function village(canvas, rounds = {}) {
   tree(c, 186, 203, 52, "#427260");
   tree(c, 408, 192, 66, pine);
   tree(c, 573, 202, 88, pine);
-  shop(c, 109, 212, 0, true);
-  shop(c, 301, 207, 1, Boolean(rounds.ballet));
-  shop(c, 484, 219, 2, Boolean(rounds.dojang));
-  path(
-    c,
-    "#d3ad84",
-    "M126 213 Q214 241 280 240 Q320 238 297 209 L308 208 Q350 241 290 249 Q225 261 201 294 L174 292 Q187 270 223 253 Q138 230 115 214Z",
-  );
-  path(
-    c,
-    "#d3ad84",
-    "M478 218 L491 218 Q457 253 335 250 L286 249 L285 242 Q415 246 478 218Z",
-  );
+  // Doors in the map use the same equal-width slots as the illustrated facades.
+  const slotWidth = 600 / buildings.length;
+  buildings.forEach((building, i) => {
+    const x = (i + 0.5) * slotWidth;
+    const y = 212 + (i % 2) * -4;
+    path(c, null, `M${x} ${y} Q${x + 11} 236 297 248`, "#d3ad84", 8);
+    c.save();
+    c.translate(x, y);
+    const scale = Math.min(1, slotWidth / 145);
+    c.scale(scale, scale);
+    shop(c, 0, 0, building.facade, !building.counts || Boolean(rounds[building.id]));
+    c.restore();
+  });
+  path(c, null, "M297 248 Q238 249 187 287", "#d3ad84", 10);
   path(
     c,
     "#80a9a3",

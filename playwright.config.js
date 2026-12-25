@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-const live = process.env.LIVE_URL;
+const live = process.env.LIVE_URL?.replace(/\/?$/, "/");
 export default defineConfig({
   testDir: "tests",
   testMatch: "*.spec.js",

@@ -60,11 +60,16 @@ test("both games, pause, scoring, finale and a persisted map", async ({
   await page.clock.pauseAt(new Date(+anchor + 1000));
   await page.getByRole("button", { name: "Start dancing" }).click();
   let position = 0;
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
   const key = page.getByRole("button", { name: "Tap / hold" });
   for (const cue of chart.slice(0, 4)) {
     const target = Math.round(cue.at * 1000);
     await page.clock.runFor(target - position);
     position = target;
+    if (!cue.hold && touch) {
+      await key.tap();
+      continue;
+    }
     await key.dispatchEvent("keydown", { key: " " });
     if (cue.hold) {
       const wait = Math.round(cue.hold * 1000);
