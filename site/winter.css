@@ -1371,3 +1371,45 @@ dialog::backdrop {
     height: 20px;
   }
 }
+
+/* One full outfit or four individual clothing slots. */
+.wardrobe .tabs {
+  display: grid;
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+}
+.tabs [data-field="outfits"] {
+  grid-row: span 2;
+  align-self: center;
+  min-height: 42px;
+  padding-inline: 7px;
+  border: 1px solid #ac9b7b;
+}
+.options .outfit-sample {
+  display: block;
+  width: 100%;
+  height: clamp(72px, 14dvh, 124px);
+  object-fit: contain;
+}
+.options .foot-sample {
+  width: 100%;
+  height: clamp(31px, 6.2dvh, 58px);
+  object-fit: contain;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .wardrobe .tabs {
+    grid-template-columns: minmax(0, 0.82fr) repeat(4, minmax(0, 1fr));
+  }
+  .tabs [data-field="outfits"] {
+    padding-inline: 0;
+  }
+  .tabs button {
+    line-height: 1.05;
+  }
+  .closet-controls {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .options {
+    overflow-y: auto;
+  }
+}

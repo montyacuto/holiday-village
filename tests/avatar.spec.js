@@ -71,7 +71,7 @@ test("a returning recipient can edit four independent appearance settings", asyn
     const matches = await doll.evaluate(
       async (shown, { look, pose }) => {
         const { avatar } = await import(
-          new URL("js/art.js?v=atelier", document.baseURI)
+          new URL("js/art.js?v=costumes", document.baseURI)
         );
         const expected = document.createElement("canvas");
         expected.style.cssText = `position:fixed;left:-10000px;width:${shown.clientWidth}px`;
@@ -103,7 +103,7 @@ test("hair registers to one face, and clothing covers the same joints in every p
   await page.goto("./");
   const issues = await page.evaluate(async (start) => {
     const { avatar } = await import(
-      new URL("js/art.js?v=atelier", document.baseURI)
+      new URL("js/art.js?v=costumes", document.baseURI)
     );
     const c = document.createElement("canvas");
     c.style.width = "160px";
@@ -113,6 +113,9 @@ test("hair registers to one face, and clothing covers the same joints in every p
       await avatar(c, { ...start, ...look }, pose);
       return ctx.getImageData(0, 0, c.width, c.height);
     }
+    const { clothes } = await import(
+      new URL("js/wardrobe.js", document.baseURI)
+    );
     function compare(a, b, area) {
       let different = 0;
       const ratio = c.width / 160;
@@ -162,8 +165,8 @@ test("hair registers to one face, and clothing covers the same joints in every p
     )
       issues.push("dye changed eyes or face");
     for (const pose of ["stand", "dance", "kick", "bow"]) {
-      for (let top = 0; top < 4; top++)
-        for (let bottom = 0; bottom < 3; bottom++) {
+      for (let top = 0; top < clothes.top.length; top++)
+        for (let bottom = 0; bottom < clothes.bottom.length; bottom++) {
           const look = { top, bottom, feet: 1 };
           const a = await paint({ ...look, skin: 0 }, pose),
             b = await paint({ ...look, skin: 4 }, pose);
@@ -193,7 +196,10 @@ test("hair registers to one face, and clothing covers the same joints in every p
             )
           )
             issues.push("open waist " + [pose, top, bottom]);
-          if (bottom === 2 && compare(a, b, [20, 139, 155, 228]))
+          if (
+            clothes.bottom[bottom].trousers &&
+            compare(a, b, [20, 139, 155, 228])
+          )
             issues.push("bare leg under trousers " + pose);
         }
     }
@@ -201,4 +207,88 @@ test("hair registers to one face, and clothing covers the same joints in every p
     return issues;
   }, defaultLook);
   expect(issues).toEqual([]);
+});
+
+test("outfits can be tried on, mixed with ballet pieces, and saved per recipient", async ({
+  page,
+}) => {
+  const person = newRecipient("Sky", "s");
+  Object.assign(person.look, { skin: 4, hair: 3, eye: 2, hairColor: 5 });
+  person.dressed = true;
+  person.rounds = { ballet: { plays: 3, best: 440 } };
+  const other = newRecipient("Rue", "r");
+  await page.addInitScript(
+    ({ key, people }) => {
+      if (!localStorage.getItem(key))
+        localStorage.setItem(key, JSON.stringify({ people, active: "s" }));
+    },
+    { key: KEY, people: [person, other] },
+  );
+  const faults = [];
+  page.on("pageerror", (e) => faults.push(e.message));
+  page.on("response", (r) => {
+    if (r.url().includes("/assets/print/") && r.status() >= 400)
+      faults.push(r.url());
+  });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const wear = async () => {
+    for (const name of [
+      "Open envelope for Sky",
+      "Open holiday card",
+      "Wardrobe",
+    ])
+      await button(name).click();
+  };
+  const parts = page.getByRole("group", { name: "Choices" });
+  const choose = (name) => parts.getByRole("button", { name, exact: true });
+  await wear();
+  for (const [outfit, slot, piece] of [
+    ["Skating dress", "Shoes", "Figure skates"],
+    ["Winter princess", "Accessory", "Amethyst tiara"],
+    ["Taekwondo uniform", "Bottoms", "Dobok trousers"],
+    ["Midnight punk", "Top", "Moth tee"],
+  ]) {
+    await button("Outfits").click();
+    await choose(outfit).click();
+    await expect(choose(outfit)).toHaveAttribute("aria-pressed", "true");
+    await button(slot).click();
+    await expect(choose(piece)).toHaveAttribute("aria-pressed", "true");
+  }
+  await choose("Ballet wrap").click();
+  await button("Outfits").click();
+  await expect(parts.locator("[aria-pressed=true]")).toHaveCount(0);
+  await button("Enter the village").click();
+  const [saved, untouched] = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)).people,
+    KEY,
+  );
+  expect(saved).toEqual({
+    ...person,
+    look: { ...person.look, top: 0, bottom: 5, feet: 4, accessory: 5 },
+  });
+  expect(untouched).toEqual(other);
+  await page.reload();
+  await wear();
+  for (const [slot, piece] of [
+    ["Top", "Ballet wrap"],
+    ["Bottoms", "Tartan pleats"],
+    ["Shoes", "Platform Mary Janes"],
+    ["Accessory", "Moon bow"],
+  ]) {
+    await button(slot).click();
+    await expect(choose(piece)).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(() =>
+        parts
+          .locator("img")
+          .evaluateAll((imgs) =>
+            imgs.every((img) => img.complete && img.naturalWidth > 0),
+          ),
+      )
+      .toBe(true);
+  }
+  expect(faults).toEqual([]);
 });

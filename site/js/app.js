@@ -1,3 +1,4 @@
+import { outfits } from "./wardrobe.js";
 import {
   KEY,
   buildings,
@@ -7,14 +8,15 @@ import {
   cleanName,
   finishRound,
   finishedVillage,
-} from "./rules.js?v=atelier";
+} from "./rules.js?v=costumes";
 import {
   town,
   avatar,
   choicePicture,
   paintHairSample,
-} from "./art.js?v=atelier";
-import { playRound } from "./games.js?v=atelier";
+  paintFootSample,
+} from "./art.js?v=costumes";
+import { playRound } from "./games.js?v=costumes";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -69,8 +71,15 @@ function art(selector, draw) {
   resizeArt?.disconnect();
   const canvas = app.querySelector(selector);
   draw(canvas);
-  resizeArt = new ResizeObserver(() => draw(canvas));
-  resizeArt.observe(canvas.parentElement);
+  let width = canvas.clientWidth;
+  resizeArt = new ResizeObserver(() => {
+    if (width === canvas.clientWidth) return;
+    width = canvas.clientWidth;
+    requestAnimationFrame(() => {
+      if (canvas.isConnected) draw(canvas);
+    });
+  });
+  resizeArt.observe(canvas);
 }
 function bind(selector, click) {
   app.querySelector(selector)?.addEventListener("click", click);
@@ -191,6 +200,7 @@ function map(sourceRect = null) {
   bind("#wish", finale);
 }
 const labels = {
+  outfits: "Outfits",
   skin: "Skin tone",
   eye: "Eye color",
   hair: "Hair style",
@@ -204,7 +214,7 @@ function wardrobe() {
   let field = "top";
   const draft = { ...person.look };
   page(
-    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><h1>The wardrobe</h1><div class="closet-layout"><div class="dressing-floor"><div class="mirror"><canvas class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Avatar categories">${Object.entries(
+    `<section class="wardrobe module">${person.dressed ? backButton() : ""}<p class="rubric">Dress up</p><h1>The wardrobe</h1><div class="closet-layout"><div class="dressing-floor"><div class="mirror"><canvas width="160" height="250" class="doll" role="img" aria-label="Your avatar in the selected outfit"></canvas></div></div><div class="closet-controls"><div class="tabs" role="group" aria-label="Avatar categories">${Object.entries(
       labels,
     )
       .map(
@@ -226,24 +236,41 @@ function wardrobe() {
     );
   function choices() {
     options.dataset.field = field;
-    options.innerHTML = closet[field]
+    const selectingOutfit = field === "outfits";
+    const names = selectingOutfit ? outfits.map((o) => o.name) : closet[field];
+    function isWorn(index) {
+      return selectingOutfit
+        ? Object.entries(outfits[index].pieces).every(
+            ([slot, value]) => draft[slot] === value,
+          )
+        : draft[field] === index;
+    }
+    options.innerHTML = names
       .map(
         (n, i) =>
-          `<button aria-pressed="${draft[field] === i}" data-choice="${i}">${choicePicture(field, i)}<span>${n}</span></button>`,
+          `<button aria-pressed="${isWorn(i)}" data-choice="${i}">${choicePicture(field, i)}<span>${n}</span></button>`,
       )
       .join("");
-    options
-      .querySelectorAll(".style-sample")
-      .forEach((canvas) =>
-        paintHairSample(canvas, {
-          ...draft,
-          hair: Number(canvas.dataset.hair),
-        }),
-      );
+    options.querySelectorAll(".outfit-sample").forEach((canvas) =>
+      avatar(canvas, {
+        ...draft,
+        ...outfits[Number(canvas.dataset.outfit)].pieces,
+      }),
+    );
+    const foot = options.querySelector(".foot-sample");
+    if (foot) paintFootSample(foot, draft.skin);
+    options.querySelectorAll(".style-sample").forEach((canvas) =>
+      paintHairSample(canvas, {
+        ...draft,
+        hair: Number(canvas.dataset.hair),
+      }),
+    );
     options.querySelectorAll("button").forEach(
       (b) =>
         (b.onclick = () => {
-          draft[field] = Number(b.dataset.choice);
+          const index = Number(b.dataset.choice);
+          if (selectingOutfit) Object.assign(draft, outfits[index].pieces);
+          else draft[field] = index;
           choices();
           draw();
           options
@@ -295,7 +322,7 @@ function gameIntro(id) {
   const g = studio[id],
     stats = person.rounds[id];
   page(
-    `<section class="module game-module room-${id}">${backButton()}<p class="rubric">${g.kicker}</p><h1>${g.title}</h1><div class="intro-stage ${id}"><canvas class="doll" aria-label="Your avatar ready to play" role="img"></canvas></div><div class="game-brief"><p>${g.instruction}</p><div class="brief-actions"><button class="primary" id="start">${g.start}</button>${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}</div><small>30 seconds${stats ? " · Personal best " + stats.best : ""}</small></div></section>`,
+    `<section class="module game-module room-${id}">${backButton()}<p class="rubric">${g.kicker}</p><h1>${g.title}</h1><div class="intro-stage ${id}"><canvas width="160" height="250" class="doll" aria-label="Your avatar ready to play" role="img"></canvas></div><div class="game-brief"><p>${g.instruction}</p><div class="brief-actions"><button class="primary" id="start">${g.start}</button>${id === "ballet" ? '<button class="secondary" id="mute"></button>' : ""}</div><small>30 seconds${stats ? " · Personal best " + stats.best : ""}</small></div></section>`,
     "game-intro",
   );
   art(".doll", (c) =>
@@ -318,7 +345,7 @@ function gameIntro(id) {
 function game(id) {
   const g = studio[id];
   page(
-    `<section class="module play-module room-${id}"><div class="game-top"><h1>${g.title}</h1><button id="pause" class="secondary">Pause</button></div><div class="scorebar"><span><b id="points">0</b> points</span><span id="clock">30s</span></div><div id="arena" class="arena ${id}" aria-label="${g.title} play area"><canvas class="doll" role="img" aria-label="Your avatar"></canvas><div id="targets"></div><output id="feedback"></output></div>${id === "ballet" ? '<div class="lane" aria-hidden="true"><div class="strike-line"></div><div id="cues"></div></div><button class="dance-key" id="dance-key">Tap / hold</button>' : '<p class="play-hint">Follow the arrows with your finger.</p>'}<div class="pause-panel" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button id="leave" class="text-button">Leave round</button></div></section>`,
+    `<section class="module play-module room-${id}"><div class="game-top"><h1>${g.title}</h1><button id="pause" class="secondary">Pause</button></div><div class="scorebar"><span><b id="points">0</b> points</span><span id="clock">30s</span></div><div id="arena" class="arena ${id}" aria-label="${g.title} play area"><canvas width="160" height="250" class="doll" role="img" aria-label="Your avatar"></canvas><div id="targets"></div><output id="feedback"></output></div>${id === "ballet" ? '<div class="lane" aria-hidden="true"><div class="strike-line"></div><div id="cues"></div></div><button class="dance-key" id="dance-key">Tap / hold</button>' : '<p class="play-hint">Follow the arrows with your finger.</p>'}<div class="pause-panel" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button id="leave" class="text-button">Leave round</button></div></section>`,
     "round",
   );
   stopRound = playRound(
@@ -337,7 +364,7 @@ function game(id) {
 }
 function result(id, score, unlocked) {
   page(
-    `<section class="module result room-${id}"><p class="rubric">${studio[id].title}</p><h1>${id === "ballet" ? "Take a bow." : "Nice round."}</h1><div class="result-doll"><canvas class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div><div class="result-stats"><div><strong>${score}</strong><span>Round score</span></div><div><strong>${person.rounds[id].best}</strong><span>Personal best</span></div></div><button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button><button class="text-button" id="again">Play again</button></section>`,
+    `<section class="module result room-${id}"><p class="rubric">${studio[id].title}</p><h1>${id === "ballet" ? "Take a bow." : "Nice round."}</h1><div class="result-doll"><canvas width="160" height="250" class="doll" role="img" aria-label="Your avatar celebrating"></canvas></div><div class="result-stats"><div><strong>${score}</strong><span>Round score</span></div><div><strong>${person.rounds[id].best}</strong><span>Personal best</span></div></div><button class="primary" id="next">${unlocked ? "Open your holiday wish" : "Back to village"}</button><button class="text-button" id="again">Play again</button></section>`,
     "result",
   );
   art(".doll", (c) => avatar(c, person.look, id === "ballet" ? "bow" : "kick"));

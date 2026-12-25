@@ -1,3 +1,4 @@
+import { clothes } from "./wardrobe.js";
 export const KEY = "winterpost:holiday-village:v1";
 export const buildings = [
   {
@@ -36,10 +37,12 @@ export const closet = {
     "Lilac",
   ],
   hair: ["Loose waves", "High bun", "Cropped", "Coils"],
-  top: ["Ballet wrap", "Striped knit", "Dojang jacket", "Star tee"],
-  bottom: ["Tulle skirt", "Plaid skirt", "Wide trousers"],
-  feet: ["Ribbon flats", "Lace-up boots", "Court shoes"],
-  accessory: ["None", "Star clips", "Scarf", "Silver chain"],
+  ...Object.fromEntries(
+    Object.entries(clothes).map(([slot, pieces]) => [
+      slot,
+      pieces.map((piece) => piece.name),
+    ]),
+  ),
 };
 export const defaultLook = {
   skin: 0,

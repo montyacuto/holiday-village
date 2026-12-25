@@ -1,3 +1,4 @@
+import { clothes } from "./wardrobe.js";
 import { complexions, drawHead } from "./portrait.js";
 
 const standingLegs = [
@@ -150,36 +151,6 @@ function stamp(c, image, x, y, w, h, anchorX = 0.5, anchorY = 0.5) {
   if (image) c.drawImage(image, x - w * anchorX, y - h * anchorY, w, h);
 }
 
-const shirts = [
-  {
-    height: 60,
-    seam: 0.265,
-    underarm: 0.42,
-    cuff: [0.109, 0.4],
-    color: "#ae7070",
-  },
-  {
-    height: 52,
-    seam: 0.245,
-    underarm: 0.51,
-    cuff: [0.105, 0.47],
-    color: "#314139",
-  },
-  {
-    height: 57,
-    seam: 0.29,
-    underarm: 0.505,
-    cuff: [0.115, 0.51],
-    color: "#e7d8bc",
-  },
-  {
-    height: 52,
-    seam: 0.235,
-    underarm: 0.64,
-    cuff: [0.11, 0.59],
-    color: "#403d40",
-  },
-];
 const shirtLayers = new WeakMap();
 function cutShirt(image, fit) {
   if (shirtLayers.has(image)) return shirtLayers.get(image);
@@ -200,10 +171,27 @@ function cutShirt(image, fit) {
     const x = (t) => (side ? 1 - t : t) * w;
     const edge = new Path2D();
     edge.moveTo(x(0), 0);
-    edge.lineTo(x(0.255), 0);
-    edge.quadraticCurveTo(x(0.28), 0.28 * h, x(fit.seam), fit.underarm * h);
-    edge.lineTo(x(0.215), (fit.underarm + 0.075) * h);
-    edge.lineTo(x(0), (fit.underarm + 0.075) * h);
+    if (fit.longSleeves) {
+      // Follow the printed armscye from the shoulder seam to the underarm.
+      edge.lineTo(x(0.225), 0);
+      edge.lineTo(x(0.209), 0.2 * h);
+      edge.bezierCurveTo(
+        x(0.252),
+        0.274 * h,
+        x(0.303),
+        0.39 * h,
+        x(0.283),
+        0.47 * h,
+      );
+      edge.quadraticCurveTo(x(0.27), 0.53 * h, x(0.297), 0.56 * h);
+      edge.lineTo(x(0.224), 0.78 * h);
+      edge.lineTo(x(0), 0.78 * h);
+    } else {
+      edge.lineTo(x(0.255), 0);
+      edge.quadraticCurveTo(x(0.28), 0.28 * h, x(fit.seam), fit.underarm * h);
+      edge.lineTo(x(0.215), (fit.sleeveEnd ?? fit.underarm + 0.075) * h);
+      edge.lineTo(x(0), (fit.sleeveEnd ?? fit.underarm + 0.075) * h);
+    }
     edge.closePath();
     sc.save();
     sc.clip(edge);
@@ -219,10 +207,15 @@ function cutShirt(image, fit) {
 }
 function wearShirt(c, look, image, arms, pose) {
   if (!image) return;
-  const fit = shirts[look.top],
+  const fit = clothes.top[look.top],
     height = fit.height,
-    top = 65,
+    top = fit.longSleeves ? 63 : 65,
     w = 60;
+  if (fit.longSleeves) {
+    // The dobok sleeves extend to the wrists, so their entire length follows the arms.
+    stamp(c, cutShirt(image, fit).torso, 80, top, w, height, 0.5, 0);
+    return;
+  }
   if (pose === "stand" || pose === "bow") {
     stamp(c, image, 80, top, w, height, 0.5, 0);
     return;
@@ -265,31 +258,47 @@ function wearShirt(c, look, image, arms, pose) {
   stamp(c, layers.torso, 80, top, w, height, 0.5, 0);
 }
 
-function shoe(c, image, feet, leg, side, pose, skin) {
+export function bareFoot(c, [shadow, skin, light]) {
+  path(
+    c,
+    "M-2.5 -3.1 Q-.2 -2.4 2.4 -2.7 L3.3 .3 Q4.4 2.3 8.8 3.3 Q11.3 3.5 11.5 4.8 Q11.6 6 9.8 6.3 L1.7 6.3 Q-1.8 6.5 -3.7 5.5 Q-4.9 4.5 -3.7 2.3Z",
+    skin,
+    shadow,
+    0.78,
+  );
+  path(c, "M-.8 1.7 Q1.9 3.7 5.6 4.1", null, light, 0.65);
+  path(c, "M8.2 4.8 Q9.4 4.9 9.6 5.9 M6.7 5.1 l.6 .9", null, shadow, 0.46);
+}
+function shoe(c, image, piece, leg, side, pose, complexion) {
   const ankle = leg[2],
     active = side === 1;
   const turn =
     active && pose === "kick" ? -1.18 : active && pose === "dance" ? 0.84 : 0;
-  const [w, h, ax, ay] = [
-    [21, 19, 0.31, 0.65],
-    [23, 23, 0.3, 0.56],
-    [23, 13, 0.31, 0.36],
-  ][feet];
   c.save();
   c.translate(...ankle);
   c.rotate(turn);
   c.scale(side ? 1 : -1, 1);
   // The foot stops inside the vamp. The open ribbon flat shows the instep.
-  if (feet === 0)
-    path(c, "M-2.45 -2 L2.5 -1 Q2.8 1.5 8 2.4 L8.2 4.7 L-2.8 4.3Z", skin);
-  stamp(c, image, 0, 0, w, h, ax, ay);
+  if (!piece.art) {
+    bareFoot(c, complexion);
+    c.restore();
+    return;
+  }
+  if (piece.open)
+    path(
+      c,
+      "M-2.45 -2 L2.5 -1 Q2.8 1.5 8 2.4 L8.2 4.7 L-2.8 4.3Z",
+      complexion[1],
+    );
+  stamp(c, image, 0, 0, ...piece.fit);
   c.restore();
 }
-function trousers(c, image, legs) {
+function trousers(c, image, legs, piece) {
   if (!image) return;
-  // These are the printed seam positions measured on the 185-unit-wide sprite.
+  // Each print registers its seams on the same 185-unit pattern.
   // The two panels share the rise and crotch, then follow their own knee and cuff.
-  const scale = 0.28,
+  const pattern = piece.trousers;
+  const scale = pattern.width / 185,
     waist = 108,
     seamY = 123,
     cut = 0.22;
@@ -297,7 +306,7 @@ function trousers(c, image, legs) {
   path(
     c,
     "M70 111 Q80 109 90 111 L94 127 Q89 131 80 133 Q71 132 65.5 129Z",
-    "#747562",
+    piece.color,
   );
   c.drawImage(
     image,
@@ -331,22 +340,24 @@ function trousers(c, image, legs) {
     const hipEdge = offset(hip, n, i ? -8.5 : 8.5),
       crotch = [80, 133];
     const kneeEdge = pair(knee, bisector, 9.2);
-    const cuff = pair(between(knee, ankle, 0.99), m, 10.5);
+    const cuff = pair(between(knee, ankle, 0.99), m, pattern.cuff);
     const rows = [
       fabricRow(
         cut,
-        i ? 92.5 : 36,
-        i ? 147 : 92.5,
-        i ? [atWaist(92.5), atWaist(147)] : [atWaist(36), atWaist(92.5)],
+        i ? 92.5 : pattern.hip[0],
+        i ? pattern.hip[1] : 92.5,
+        i
+          ? [atWaist(92.5), atWaist(pattern.hip[1])]
+          : [atWaist(pattern.hip[0]), atWaist(92.5)],
       ),
       fabricRow(
         0.38,
-        i ? 92.5 : 28,
-        i ? 155 : 92.5,
+        i ? 92.5 : pattern.rise[0],
+        i ? pattern.rise[1] : 92.5,
         i ? [crotch, hipEdge] : [hipEdge, crotch],
       ),
-      fabricRow(0.67, i ? 95 : 14, i ? 170 : 91, kneeEdge),
-      fabricRow(1, i ? 95 : 0, i ? 185 : 90, cuff),
+      fabricRow(0.67, pattern.knee[i * 2], pattern.knee[i * 2 + 1], kneeEdge),
+      fabricRow(1, pattern.hem[i * 2], pattern.hem[i * 2 + 1], cuff),
     ];
     for (let j = 0; j < rows.length - 1; j++) {
       const a = rows[j],
@@ -362,7 +373,7 @@ function trousers(c, image, legs) {
       path(
         c,
         `M${left} L${right} L${between(right, nextRight, length)} L${between(left, nextLeft, length)}Z`,
-        "#747562",
+        piece.color,
       );
       const uv = [...a.uv, b.uv[1], b.uv[0]],
         dest = [...a.points, b.points[1], b.points[0]];
@@ -423,13 +434,69 @@ export function drawFigure(
     c.rotate(0.075);
     c.translate(-80, -217);
   }
-  if (look.bottom !== 2)
+  const lower = clothes.bottom[look.bottom],
+    upper = clothes.top[look.top],
+    ornament = clothes.accessory[look.accessory];
+  if (!lower.trousers)
     for (const leg of legs) limb(c, leg, [5.9, 4, 5.3, 2.65], skin, ink);
   for (const [i, leg] of legs.entries())
-    shoe(c, foot, look.feet, leg, i, pose, skin);
+    shoe(
+      c,
+      foot,
+      clothes.feet[look.feet],
+      leg,
+      i,
+      pose,
+      complexions[look.skin],
+    );
   function drawArm(arm, forearmOnly = false) {
-    if (forearmOnly) {
-      const [, elbow, wrist] = arm;
+    const [shoulder, elbow, wrist] = arm;
+    if (upper.longSleeves) {
+      const start = between(elbow, wrist, 0.86);
+      limb(
+        c,
+        [start, between(start, wrist, 0.5), wrist],
+        [2.4, 2.2, 2.05, 1.85],
+        skin,
+        ink,
+      );
+      const pivot = [shoulder[0], shoulder[1] + 2],
+        cuff = between(elbow, wrist, 0.92);
+      const bones = forearmOnly
+        ? [elbow, between(elbow, cuff, 0.45), cuff]
+        : [pivot, elbow, cuff];
+      const axis = normal(elbow, wrist);
+      const shade = c.createLinearGradient(
+        ...offset(elbow, axis, 5.8),
+        ...offset(elbow, axis, -5.8),
+      );
+      shade.addColorStop(0, "#d7d0bf");
+      shade.addColorStop(0.36, "#f5ecde");
+      shade.addColorStop(0.71, "#f1e7d6");
+      shade.addColorStop(1, "#d9d1bf");
+      if (!forearmOnly) {
+        c.fillStyle = shade;
+        c.beginPath();
+        c.ellipse(...pivot, 5.5, 5.1, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+      limb(c, bones, [5.55, 5.7, 6, 5.1], shade, "#91877a");
+      const fold = between(elbow, cuff, 0.87);
+      path(
+        c,
+        `M${offset(fold, axis, 4.8)} L${offset(fold, axis, -4.8)}`,
+        null,
+        "#b4a998",
+        0.62,
+      );
+      path(
+        c,
+        `M${offset(elbow, axis, 4.5)} Q${between(elbow, cuff, 0.18)} ${offset(between(elbow, cuff, 0.32), axis, -1)}`,
+        null,
+        "#c7bcaa",
+        0.7,
+      );
+    } else if (forearmOnly) {
       limb(
         c,
         [elbow, between(elbow, wrist, 0.38), wrist],
@@ -454,7 +521,9 @@ export function drawFigure(
   // Exposed skin ends inside the neckline. A fitted lining connects every hem to the waistband.
   path(
     c,
-    "M75.4 54 Q77 63 73 66.8 L66 70 Q67 77 79.6 88 Q92 77 94 70 L86.8 66.8 Q83 63 84.6 54Z",
+    upper.longSleeves
+      ? "M75.4 54 Q77 63 74 66 L80 80 L86 66 Q83 63 84.6 54Z"
+      : "M75.4 54 Q77 63 73 66.8 L66 70 Q67 77 79.6 88 Q92 77 94 70 L86.8 66.8 Q83 63 84.6 54Z",
     skin,
     ink,
     0.75,
@@ -463,22 +532,32 @@ export function drawFigure(
   path(
     c,
     "M68 88 L92 88 L91.3 109 L93 118 Q80 122 67 118 L69 108Z",
-    shirts[look.top].color,
+    clothes.top[look.top].color,
   );
-  if (look.bottom === 2) trousers(c, bottom, legs);
+  const skatingDress =
+    upper.art === "frost-bodice" && lower.art === "frost-skirt";
+  if (skatingDress) {
+    // Tuck the matching bodice into the skirt to give the dress one continuous waist.
+    c.save();
+    c.clip(
+      new Path2D("M0 0 H160 V101 H98 Q95 104 93 112 H67 Q65 105 62 101 H0Z"),
+    );
+    wearShirt(c, look, shirt, arms, pose);
+    c.restore();
+  }
+  if (lower.trousers) trousers(c, bottom, legs, lower);
   else {
     path(
       c,
       "M68.4 109 L92 109 Q95 123 96 135 L84 136 L80 130 L77 136 L64.4 135 Q64.6 122 68.4 109Z",
-      look.bottom === 0 ? "#af7780" : "#503938",
+      lower.color,
     );
-    stamp(c, bottom, 80, 108, look.bottom === 0 ? 64 : 58, 42, 0.5, 0);
+    stamp(c, bottom, 80, 108, lower.width, lower.height, 0.5, 0);
   }
-  wearShirt(c, look, shirt, arms, pose);
+  if (!skatingDress) wearShirt(c, look, shirt, arms, pose);
   if (pose === "bow") for (const arm of arms) drawArm(arm, true);
-  if (look.accessory === 3) stamp(c, accessory, 84, 121, 24, 12);
-  if (look.accessory === 2) stamp(c, accessory, 81, 81, 24, 34);
+  if (accessory && !ornament.onHair) stamp(c, accessory, ...ornament.fit);
   drawHead(c, look, wig);
-  if (look.accessory === 1) stamp(c, accessory, 69.5, 36.8, 9, 6.5);
+  if (accessory && ornament.onHair) stamp(c, accessory, ...ornament.fit);
   c.restore();
 }

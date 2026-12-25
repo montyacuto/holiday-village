@@ -1,16 +1,11 @@
-import { buildings } from "./rules.js?v=atelier";
+import { buildings } from "./rules.js?v=costumes";
 import { complexions, dyes, irises, drawHead } from "./portrait.js";
-import { drawFigure } from "./figure.js";
+import { drawFigure, bareFoot } from "./figure.js?v=costumes";
+import { clothes } from "./wardrobe.js";
 
 const directory = new URL("../assets/print/", import.meta.url);
 export const printURL = (key) => new URL(key + ".webp", directory).href;
 const facades = { shop: "atelier", studio: "conservatory", hall: "hall" };
-const garments = {
-  top: ["wrap", "knit", "jacket", "tee"],
-  bottom: ["tulle", "plaid", "trousers"],
-  feet: ["flats", "boots", "sneakers"],
-  accessory: [null, "clips", "scarf", "chain"],
-};
 const swatches = {
   skin: complexions.map((c) => c[1]),
   eye: irises,
@@ -21,7 +16,11 @@ export function choicePicture(field, index) {
     return `<i aria-hidden="true" class="skin-swatch" style="background:${swatches[field][index]}"></i>`;
   if (field === "hair")
     return `<canvas aria-hidden="true" class="style-sample" data-hair="${index}" width="132" height="108"></canvas>`;
-  const key = garments[field]?.[index];
+  if (field === "outfits")
+    return `<canvas aria-hidden="true" class="outfit-sample" width="160" height="250" data-outfit="${index}"></canvas>`;
+  const key = clothes[field]?.[index]?.art;
+  if (field === "feet" && !key)
+    return '<canvas aria-hidden="true" class="foot-sample" width="96" height="64"></canvas>';
   return key
     ? `<img alt="" src="${printURL(key)}">`
     : '<i class="empty-choice" aria-hidden="true">–</i>';
@@ -60,6 +59,14 @@ function bitmap(key) {
   }
   return bitmapCache.get(key);
 }
+export function paintFootSample(canvas, skinIndex) {
+  const c = canvas.getContext("2d");
+  c.translate(27, 26);
+  c.scale(4.2, 4.2);
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  bareFoot(c, complexions[skinIndex]);
+}
 const revisions = new WeakMap();
 export async function paintHairSample(canvas, look) {
   const wig = await bitmap("wig-" + look.hair);
@@ -76,10 +83,10 @@ export async function avatar(canvas, look, pose = "stand", portrait = false) {
   const [wig, shirt, bottom, foot, accessory] = await Promise.all(
     [
       "wig-" + look.hair,
-      garments.top[look.top],
-      garments.bottom[look.bottom],
-      garments.feet[look.feet],
-      garments.accessory[look.accessory],
+      clothes.top[look.top].art,
+      clothes.bottom[look.bottom].art,
+      clothes.feet[look.feet].art,
+      clothes.accessory[look.accessory].art,
     ].map(bitmap),
   );
   if (!canvas.isConnected || revisions.get(canvas) !== revision) return;
@@ -87,10 +94,13 @@ export async function avatar(canvas, look, pose = "stand", portrait = false) {
     1,
     Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1)),
   );
-  canvas.width = w;
-  canvas.height = Math.round((w * 250) / 160);
+  const h = Math.round((w * 250) / 160);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   const c = canvas.getContext("2d");
-  c.scale(w / 160, canvas.height / 250);
+  c.resetTransform();
+  c.clearRect(0, 0, w, h);
+  c.scale(w / 160, h / 250);
   c.lineCap = "round";
   c.lineJoin = "round";
   drawFigure(c, look, pose, { wig, shirt, bottom, foot, accessory }, portrait);
