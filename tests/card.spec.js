@@ -219,3 +219,65 @@ test("audio loads and begins on the dance button; mobile content fits", async ({
     "Ballet Studio",
   );
 });
+
+test("a full storage quota keeps the current visit playable across recipient switches", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    };
+  });
+  await arrive(page);
+  await expect(page.locator("#notices")).toContainText("this visit");
+  await page.locator("#wear").click();
+  await menu(page);
+  await expect(page.locator(".storage-note")).toBeVisible();
+  await page.locator("#new-profile").click();
+  await page.locator("#first-name").fill("Ash");
+  await page.locator("form .primary").click();
+  await menu(page);
+  await page.getByRole("button", { name: "River", exact: true }).click();
+  await openCard(page, "River");
+  await expect(page.locator("[data-door=ballet]")).toBeEnabled();
+});
+
+test("accessories keep focus and scroll through changes, tabs and Try moves", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await arrive(page);
+  const choices = page.locator(".options");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const scroll = () => choices.evaluate((el) => el.scrollTop);
+  await button("Outfits").click();
+  await button("Winter princess").click();
+  await button("Accessories").click();
+  await button("Amethyst tiara").click();
+  await button("Outfits").click();
+  await expect(button("Winter princess")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await button("Accessories").click();
+  const item = choices.locator(".accessory-section button").last();
+  await item.scrollIntoViewIfNeeded();
+  await item.focus();
+  const start = await scroll();
+  expect(start).toBeGreaterThan(0);
+  const handle = await item.elementHandle();
+  await page.keyboard.press("Space");
+  expect(await handle.evaluate((node) => node === document.activeElement)).toBe(
+    true,
+  );
+  await expect(item).toHaveAttribute("aria-pressed", "true");
+  await button("Shoes").click();
+  await button("Accessories").click();
+  expect(await scroll()).toBeCloseTo(start, 0);
+  await button("Try moves").click();
+  await page.locator("#leave-rehearsal").click();
+  await expect(item).toHaveAttribute("aria-pressed", "true");
+  expect(await scroll()).toBeCloseTo(start, 0);
+});

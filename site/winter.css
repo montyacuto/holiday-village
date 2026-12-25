@@ -589,6 +589,8 @@ h2 {
   position: fixed;
   inset: var(--safe-top) max(14px, env(safe-area-inset-right)) auto
     max(14px, env(safe-area-inset-left));
+  justify-content: end;
+  width: auto;
   max-width: none;
   min-height: 0;
   padding: 0;
@@ -596,10 +598,6 @@ h2 {
   border: 0;
   z-index: 5;
   pointer-events: none;
-}
-.immersed .mast {
-  justify-content: end;
-  width: auto;
 }
 .immersed .wordmark {
   display: none;
@@ -1580,7 +1578,7 @@ dialog::backdrop {
 }
 .drawer-paper {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   height: 100%;
   padding: 32px 24px 23px;
 }
@@ -1612,15 +1610,25 @@ dialog::backdrop {
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+.storage-note {
+  margin-bottom: 10px;
+  font-size: 14px;
+  text-align: center;
+}
 #notices:not(:empty) {
   position: fixed;
   z-index: 8;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  pointer-events: none;
+  bottom: var(--safe-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
   text-align: center;
   background: var(--paper);
-  padding: 4px;
+  padding: 6px 12px;
 }
 @media (min-aspect-ratio: 6/5) {
   .game-module,
@@ -1840,7 +1848,11 @@ dialog::backdrop {
     min-height: 36px;
   }
   .module {
-    padding: 48px 16px var(--safe-bottom);
+    padding: 48px max(16px, env(safe-area-inset-right)) var(--safe-bottom)
+      max(16px, env(safe-area-inset-left));
+  }
+  .arena {
+    margin-inline: -16px;
   }
   .game-brief,
   .result-note,
@@ -1880,6 +1892,7 @@ dialog::backdrop {
     padding-block: 3px;
   }
   .map-title {
+    left: max(16px, env(safe-area-inset-left));
     top: var(--safe-top);
   }
   .map-title h1 {

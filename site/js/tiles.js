@@ -76,7 +76,9 @@ export function tiles(
   }
   lanes.forEach((node, lane) => {
     listen(node, "pointerdown", (e) => {
-      if (!enabled() || !e.isPrimary || e.button !== 0) return;
+      // Two thumbs may overlap between beats. A ribbon still belongs
+      // exclusively to the pointer that started it.
+      if (!enabled() || e.button !== 0) return;
       e.preventDefault();
       if (e.isTrusted) node.setPointerCapture(e.pointerId);
       tap(lane, e.pointerId);

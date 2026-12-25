@@ -29,21 +29,38 @@ import {
   paintHairSample,
   paintFootSample,
 } from "./art.js?v=encore";
-import { playRound } from "./games.js?v=encore2";
+import { playRound } from "./games.js?v=drift";
+import { restoreProfiles } from "./profiles.js?v=drift";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
   drawer = document.querySelector("#recipients");
-let saved;
-try {
-  saved = JSON.parse(localStorage.getItem(KEY));
-} catch {
-  /* A new browser starts with an empty guest list. */
+let temporary = false;
+function visitOnly() {
+  temporary = true;
+  const notice = document.querySelector("#notices");
+  drawer.querySelector(".storage-note").hidden = false;
+  notice.textContent = "Your card will only be saved for this visit.";
+  setTimeout(() => (notice.textContent = ""), 5000);
 }
-if (!saved || !Array.isArray(saved.people))
-  saved = { people: [], active: null, muted: false };
-for (const recipient of saved.people)
-  recipient.look = normalizeLook(recipient.look);
+function read() {
+  if (temporary) return;
+  let raw;
+  try {
+    raw = localStorage.getItem(KEY);
+  } catch {
+    visitOnly();
+    return;
+  }
+  if (!raw) return;
+  try {
+    return restoreProfiles(JSON.parse(raw));
+  } catch {
+    // A truncated save must not prevent a new card from opening.
+    return;
+  }
+}
+let saved = read() ?? restoreProfiles();
 let person = saved.people.find((p) => p.id === saved.active),
   stopRound,
   resizeArt;
@@ -56,12 +73,27 @@ const escape = (s) =>
       ],
   );
 const name = () => escape(person.name);
-function save() {
+// Keep this tab's recipient, but apply each change to the most recent
+// records. A game left open in another tab may have finished in between.
+function refresh() {
+  const latest = read();
+  if (!latest) return;
+  if (person) {
+    const current = latest.people.find((p) => p.id === person.id);
+    if (current) person = current;
+    else latest.people.push(person);
+  }
+  saved = latest;
+}
+function save(change) {
+  refresh();
+  change();
+  saved.active = person.id;
+  if (temporary) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(saved));
   } catch {
-    document.querySelector("#notices").textContent =
-      "This browser can keep your card for this visit only.";
+    visitOnly();
   }
 }
 function page(html, scene) {
@@ -131,15 +163,15 @@ function entry() {
       input.oninput = () => input.setCustomValidity("");
       return;
     }
-    person = saved.people.find(
-      (p) => p.name.toLocaleLowerCase() === value.toLocaleLowerCase(),
-    );
-    if (!person) {
-      person = newRecipient(value, crypto.randomUUID());
-      saved.people.push(person);
-    }
-    saved.active = person.id;
-    save();
+    save(() => {
+      person = saved.people.find(
+        (p) => p.name.toLocaleLowerCase() === value.toLocaleLowerCase(),
+      );
+      if (!person) {
+        person = newRecipient(value, crypto.randomUUID());
+        saved.people.push(person);
+      }
+    });
     envelope();
   };
 }
@@ -231,7 +263,7 @@ const labels = {
   feet: "Shoes",
   accessory: "Accessories",
 };
-function wardrobe(initialLook = person.look, field = "top") {
+function wardrobe(initialLook = person.look, field = "top", scroll = {}) {
   const draft = normalizeLook(initialLook);
   page(
     `<section class="wardrobe module">
@@ -278,12 +310,13 @@ function wardrobe(initialLook = person.look, field = "top") {
           ? draft.accessories.includes(clothes.accessory[index].art)
           : !draft.accessories.length;
       return selectingOutfit
-        ? Object.entries(outfits[index].pieces).every(
-            ([slot, value]) => slot === "accessories" || draft[slot] === value,
+        ? Object.entries(outfits[index].pieces).every(([slot, value]) =>
+            slot === "accessories"
+              ? value.every((id) => draft.accessories.includes(id))
+              : draft[slot] === value,
           )
         : draft[field] === index;
     }
-    const previousScroll = options.scrollTop;
     const cards = names.map(
       (n, i) =>
         `<button aria-pressed="${isWorn(i)}" data-choice="${i}">${choicePicture(field, i)}<span>${n}</span></button>`,
@@ -305,15 +338,18 @@ function wardrobe(initialLook = person.look, field = "top") {
           )
           .join("");
     } else options.innerHTML = cards.join("");
-    options.scrollTop = previousScroll;
-    options
-      .querySelectorAll(".outfit-sample")
-      .forEach((canvas) =>
-        avatar(
-          canvas,
-          wearOutfit(draft, outfits[Number(canvas.dataset.outfit)]),
-        ),
-      );
+    options.scrollTop = scroll[field] ?? 0;
+    function paintOutfits() {
+      options
+        .querySelectorAll(".outfit-sample")
+        .forEach((canvas) =>
+          avatar(
+            canvas,
+            wearOutfit(draft, outfits[Number(canvas.dataset.outfit)]),
+          ),
+        );
+    }
+    if (selectingOutfit) paintOutfits();
     const foot = options.querySelector(".foot-sample");
     if (foot) paintFootSample(foot, draft.skin);
     options.querySelectorAll(".style-sample").forEach((canvas) =>
@@ -322,54 +358,58 @@ function wardrobe(initialLook = person.look, field = "top") {
         hair: Number(canvas.dataset.hair),
       }),
     );
-    options.querySelectorAll("button").forEach(
-      (b) =>
-        (b.onclick = () => {
-          const index = Number(b.dataset.choice);
-          if (selectingOutfit)
-            Object.assign(draft, wearOutfit(draft, outfits[index]));
-          else if (extras)
-            draft.accessories = toggleAccessory(
-              draft.accessories,
-              clothes.accessory[index].art,
-            );
-          else draft[field] = index;
-          choices();
-          draw();
-          options
-            .querySelector(`[data-choice="${index}"]`)
-            .focus({ preventScroll: true });
-        }),
-    );
+    const toggles = options.querySelectorAll("[aria-pressed]");
+    // Keep the live buttons, focus and scroll position as selections change.
+    options.onclick = (event) => {
+      const choice = event.target.closest("[data-choice]");
+      if (!choice) return;
+      const index = Number(choice.dataset.choice);
+      if (selectingOutfit) {
+        Object.assign(draft, wearOutfit(draft, outfits[index]));
+        paintOutfits();
+      } else if (extras) {
+        draft.accessories = toggleAccessory(
+          draft.accessories,
+          clothes.accessory[index].art,
+        );
+      } else draft[field] = index;
+      for (const button of toggles)
+        button.setAttribute(
+          "aria-pressed",
+          String(isWorn(Number(button.dataset.choice))),
+        );
+      draw();
+      choice.focus({ preventScroll: true });
+    };
   }
-  app.querySelectorAll("[data-field]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        field = b.dataset.field;
-        options.scrollTop = 0;
-        app
-          .querySelectorAll("[data-field]")
-          .forEach((tab) =>
-            tab.setAttribute("aria-pressed", String(tab === b)),
-          );
-        choices();
-        draw();
-      }),
-  );
-  bind("#try-moves", () =>
+  const tabs = app.querySelectorAll(".tabs [data-field]");
+  for (const tab of tabs) {
+    tab.onclick = () => {
+      if (tab.dataset.field === field) return;
+      scroll[field] = options.scrollTop;
+      field = tab.dataset.field;
+      for (const other of tabs)
+        other.setAttribute("aria-pressed", String(other === tab));
+      choices();
+      draw();
+    };
+  }
+  bind("#try-moves", () => {
+    scroll[field] = options.scrollTop;
     rehearsal(
       draft,
       clothes.top[draft.top].sleeve ? "dojang" : "ballet",
-      () => wardrobe(draft, field),
+      () => wardrobe(draft, field, scroll),
       "Wardrobe",
-    ),
-  );
+    );
+  });
   const painted = art(".doll", draw);
   choices();
   bind("#wear", () => {
-    person.look = draft;
-    person.dressed = true;
-    save();
+    save(() => {
+      person.look = draft;
+      person.dressed = true;
+    });
     map();
   });
   bind("#back", map);
@@ -436,8 +476,10 @@ function gameIntro(id, song = songs[0]) {
       (mute.textContent = saved.muted ? "Sound off" : "Sound on");
     label();
     mute.onclick = () => {
-      saved.muted = !saved.muted;
-      save();
+      const muted = !saved.muted;
+      save(() => {
+        saved.muted = muted;
+      });
       label();
     };
   }
@@ -471,9 +513,11 @@ function game(id, song) {
     person.look,
     saved.muted,
     (score) => {
-      const firstVisit = !person.rounds[id]?.plays;
-      finishRound(person, id, score, song?.id);
-      save();
+      let firstVisit;
+      save(() => {
+        firstVisit = !person.rounds[id]?.plays;
+        finishRound(person, id, score, song?.id);
+      });
       result(id, score, firstVisit, song);
     },
     map,
@@ -526,16 +570,20 @@ menu.onclick = () => {
     !app.querySelector(".pause-panel:not([hidden])")
   )
     app.querySelector("#pause").click();
+  refresh();
   const list = drawer.querySelector(".profile-list");
   list.innerHTML = "";
   for (const p of saved.people) {
     const b = document.createElement("button");
-    b.textContent = p.name + (p.id === person.id ? " ✓" : "");
+    const selected = p.id === person.id;
+    b.textContent = p.name + (selected ? " ✓" : "");
+    if (selected) b.setAttribute("aria-current", "true");
     b.onclick = () => {
       drawer.close();
-      person = p;
-      saved.active = p.id;
-      save();
+      if (selected && app.dataset.scene !== "entry") return;
+      save(() => {
+        person = saved.people.find(({ id }) => id === p.id) ?? person;
+      });
       envelope();
     };
     list.append(b);

@@ -1,6 +1,6 @@
 import { motionPlayer } from "./rig.js?v=encore";
 import { avatar, prepareAvatar } from "./art.js?v=encore";
-import { tiles } from "./tiles.js?v=encore";
+import { tiles } from "./tiles.js?v=drift";
 import { treats } from "./treats.js?v=encore";
 
 export function playRound(root, id, look, muted, onFinish, onLeave, song) {
@@ -15,7 +15,9 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
       node.addEventListener(type, fn, { signal: abort.signal });
   const recording =
     id === "ballet" && !muted
-      ? new Audio(new URL(`../assets/${song.id}.mp3?v=encore2`, import.meta.url))
+      ? new Audio(
+          new URL(`../assets/${song.id}.mp3?v=encore2`, import.meta.url),
+        )
       : null;
   if (recording) root.append(recording);
   let audioClock = Boolean(recording),
@@ -86,12 +88,20 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
     poseAs(id === "ballet" ? "dance" : "kick");
     poseUntil = now + 0.45;
   }
-  let attempt = 0;
+  let attempt = 0,
+    lastPosition = 0,
+    lastProgress = 0;
+  function stopAudio() {
+    if (!recording) return;
+    recording.pause();
+    recording.removeAttribute("src");
+    recording.load();
+  }
   function silent() {
     if (disposed || paused || !audioClock) return;
-    elapsed = time();
+    elapsed = Math.max(time(), lastPosition);
     audioClock = false;
-    recording.pause();
+    stopAudio();
     origin = performance.now() - elapsed * 1000;
     speak("Sound off", elapsed);
   }
@@ -99,10 +109,27 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
   function startAudio() {
     origin = performance.now() - elapsed * 1000;
     if (!audioClock) return;
+    lastPosition = elapsed;
+    lastProgress = performance.now();
     const current = ++attempt;
     recording.play().catch(() => {
       if (current === attempt) silent();
     });
+  }
+  // An interrupted download can leave play() pending indefinitely without
+  // an error. Give buffering a chance, then finish this round in silence.
+  function checkAudio() {
+    const now = performance.now();
+    const position = recording.currentTime;
+    if (position !== lastPosition) {
+      lastPosition = position;
+      lastProgress = now;
+      if (feedback.textContent === "Loading music…") feedback.textContent = "";
+    }
+    const stalled = now - lastProgress;
+    if (recording.ended || stalled >= 4000) silent();
+    else if (stalled >= 700 && !feedback.textContent)
+      speak("Loading music…", position);
   }
   const controls = {
     targets,
@@ -124,28 +151,34 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
     cancelAnimationFrame(frame);
     recording?.pause();
     board.pause();
+    arena.inert = true;
+    el("#pause").disabled = true;
     panel.hidden = false;
     el("#resume").focus();
   }
   function resume() {
     if (!paused || disposed) return;
     panel.hidden = true;
+    arena.inert = false;
+    el("#pause").disabled = false;
+    el("#pause").focus({ preventScroll: true });
     paused = false;
     startAudio();
     update();
-    el("#pause").focus({ preventScroll: true });
   }
   el("#pause").onclick = pause;
   el("#resume").onclick = resume;
   el("#leave").onclick = onLeave;
+  listen(window, "pagehide", pause);
   listen(document, "visibilitychange", () => {
     if (document.hidden) pause();
   });
   function update() {
     if (disposed) return;
     if (!paused) {
+      if (audioClock && recording.currentTime < duration) checkAudio();
       const now = time();
-      if (now >= duration || recording?.ended) {
+      if (now >= duration) {
         onFinish(points);
         return;
       }
@@ -169,7 +202,7 @@ export function playRound(root, id, look, muted, onFinish, onLeave, song) {
     abort.abort();
     redraw.disconnect();
     cancelAnimationFrame(frame);
-    recording?.pause();
+    stopAudio();
     board.destroy?.();
   };
 }

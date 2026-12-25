@@ -1,3 +1,5 @@
+import { readdir } from "node:fs/promises";
+import { restoreProfiles } from "../site/js/profiles.js";
 import {
   sampleMotion,
   skeleton,
@@ -7,6 +9,7 @@ import {
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  closet,
   newRecipient,
   normalizeLook,
   defaultLook,
@@ -284,4 +287,69 @@ test("ballet redirects in motion, sustains a balance and extends the working leg
   dance.breakCombo();
   assert.equal(dance.value(2.86).spark, undefined);
   assert.deepEqual(dance.value(4.5), staticMotion("stand"));
+});
+
+test("a broken recipient or score cannot hide another card or inject markup", () => {
+  assert.deepEqual(restoreProfiles(null), {
+    people: [],
+    active: null,
+    muted: false,
+  });
+  const legacy = newRecipient("Robin", "r");
+  legacy.look = { hair: 2, accessory: 1 };
+  const saved = restoreProfiles({
+    people: [
+      null,
+      {},
+      { name: 7, id: "gone" },
+      legacy,
+      legacy,
+      {
+        name: "  Kit  ",
+        id: "k",
+        look: null,
+        rounds: {
+          ballet: {
+            plays: 2,
+            best: "<img>",
+            songs: { march: 120, flowers: 0, "sugar-plum": -5 },
+          },
+          dojang: { plays: "3", best: 42 },
+        },
+      },
+    ],
+    active: "gone",
+    muted: "false",
+  });
+  assert.equal(saved.active, "r");
+  assert.equal(saved.muted, false);
+  assert.equal(saved.people.length, 2);
+  assert.deepEqual(saved.people[0].look, normalizeLook(legacy.look));
+  assert.deepEqual(saved.people[1], {
+    ...newRecipient("Kit", "k"),
+    dressed: true,
+    rounds: {
+      ballet: { plays: 2, best: 120, songs: { march: 120, flowers: 0 } },
+    },
+  });
+  assert.deepEqual(restoreProfiles(saved), saved);
+});
+
+test("every wardrobe thumbnail, worn piece and hairstyle ships with the card", async () => {
+  const { clothes } = await import("../site/js/wardrobe.js");
+  // Match filenames exactly even when developing on a case-insensitive disk.
+  const prints = new Set(
+    await readdir(new URL("../site/assets/print/", import.meta.url)),
+  );
+  function check(key, name) {
+    assert.ok(prints.has(key + ".webp"), `${name} is missing ${key}.webp`);
+  }
+  for (const piece of Object.values(clothes).flat()) {
+    if (piece.art === null) continue; // Bare feet and no accessory
+    check(piece.thumbnail ?? piece.art, piece.name);
+    check(piece.sprite ?? piece.art, piece.name);
+    if (piece.sleeve) check(piece.sleeve, piece.name);
+    if (piece.mate) check(piece.mate, piece.name);
+  }
+  closet.hair.forEach((style, i) => check("wig-" + i, style));
 });

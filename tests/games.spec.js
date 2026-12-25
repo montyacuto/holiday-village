@@ -26,7 +26,9 @@ async function open(page, id) {
   await page.locator(".env-open").click();
   await page.locator(".folded-card").click();
   await page.locator("[data-door=" + id + "]").click();
-  await expect(page.locator("#start")).toBeVisible();
+  await expect(
+    page.locator(id === "wardrobe" ? "#wear" : "#start"),
+  ).toBeVisible();
 }
 const click = (page, selector) => page.locator(selector).dispatchEvent("click");
 const stats = (page) =>
@@ -344,4 +346,183 @@ test("a zero-score Dojang round alone gives the wish, and Continue playing keeps
   await page.locator(".folded-card").click();
   await expect(page.locator("#wish")).toBeVisible();
   expect(await stats(page)).toEqual({ dojang: { plays: 1, best: 0 } });
+});
+
+test("a second thumb can tap while the first is down, without stealing a hold", async ({
+  page,
+}) => {
+  await enter(page, "ballet");
+  await click(page, "#start");
+  let pos = 0;
+  for (const [i, cue] of songs[0].cues.slice(0, 4).entries()) {
+    const next = Math.round(cue.at * 1000);
+    await page.clock.fastForward(next - pos);
+    pos = next;
+    await page
+      .locator(".lane")
+      .nth(cue.lane)
+      .dispatchEvent("pointerdown", {
+        pointerType: "touch",
+        pointerId: i + 1,
+        isPrimary: i === 0,
+        button: 0,
+      });
+    if (i)
+      await page
+        .locator(".lane")
+        .nth(songs[0].cues[i - 1].lane)
+        .dispatchEvent("pointerup", {
+          pointerType: "touch",
+          pointerId: i,
+        });
+  }
+  await page.clock.fastForward(700);
+  await expect(page.locator("#points")).toHaveText("450");
+  await expect(page.locator("#combo")).toHaveText("×4");
+});
+
+test("a stalled track can recover, then fall back to silent play from the same beat", async ({
+  page,
+}) => {
+  await enter(page, "ballet", true);
+  await page.clock.install({ time: new Date("2026-12-25T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-12-25T12:00:01Z"));
+  // Simulate a mobile download that never rejects play() or fires error.
+  await page.evaluate(() => {
+    HTMLMediaElement.prototype.play = () => new Promise(() => {});
+    Object.defineProperty(HTMLMediaElement.prototype, "currentTime", {
+      writable: true,
+      value: 0,
+    });
+  });
+  await click(page, "#start");
+  await page.clock.fastForward(900);
+  await expect(page.locator("#feedback")).toHaveText("Loading music…");
+  await page.locator("audio").evaluate((a) => {
+    a.currentTime = 1.53;
+  });
+  await page.clock.fastForward(50);
+  await expect(page.locator("#feedback")).toHaveText("");
+  await page.keyboard.press("f");
+  await click(page, "#pause");
+  await page.clock.fastForward(10000);
+  await click(page, "#resume");
+  await expect(page.locator("audio")).toHaveAttribute("src", /sugar-plum/);
+  await page.clock.fastForward(4100);
+  await expect(page.locator("#feedback")).toHaveText("Sound off");
+  await page.clock.fastForward(690);
+  await page.keyboard.press("j");
+  await expect(page.locator("#points")).toHaveText("200");
+  await page.clock.fastForward(28000);
+  await expect(page.locator(".round-wish")).toBeVisible();
+  await click(page, "#again");
+  await expect(page.locator("#mute")).toHaveText("Sound on");
+});
+
+test("selecting the current recipient keeps a paused round and its score", async ({
+  page,
+}) => {
+  await enter(page, "ballet");
+  await click(page, "#start");
+  await page.clock.fastForward(1530);
+  await page.keyboard.press("f");
+  await click(page, "#menu");
+  await page.clock.fastForward(31000);
+  await click(page, ".profile-list [aria-current=true]");
+  await expect(page.locator("#resume")).toBeVisible();
+  await expect(page.locator("#arena")).toHaveAttribute("inert", "");
+  await click(page, "#resume");
+  await page.clock.fastForward(690);
+  await page.keyboard.press("j");
+  await expect(page.locator("#points")).toHaveText("200");
+});
+
+test("finishing a round in a stale tab keeps newer scores, outfits and recipients", async ({
+  page,
+  context,
+}) => {
+  await enter(page, "ballet");
+  await click(page, "#start");
+  await click(page, "#pause");
+  const other = await context.newPage();
+  await other.emulateMedia({ reducedMotion: "reduce" });
+  await other.goto("./");
+  await open(other, "wardrobe");
+  await other.getByRole("button", { name: "Star tee", exact: true }).click();
+  await click(other, "#wear");
+  await click(other, "[data-door=ballet]");
+  await click(other, "#start");
+  await other.clock.fastForward(1530);
+  await other.keyboard.press("f");
+  await other.clock.fastForward(30000);
+  await click(other, "#menu");
+  await click(other, "#new-profile");
+  await other.locator("#first-name").fill("Ash");
+  await click(other, "form .primary");
+  await expect(other.locator(".address")).toContainText("Ash");
+  await other.close();
+  await page.bringToFront();
+  await click(page, "#resume");
+  await page.clock.fastForward(31000);
+  await expect(page.locator(".result-stats strong").last()).toHaveText("100");
+  const records = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)).people,
+    KEY,
+  );
+  expect(records.map((p) => p.name)).toEqual(["Willow", "Ash"]);
+  expect(records[0].rounds.ballet).toEqual({
+    plays: 2,
+    best: 100,
+    songs: { "sugar-plum": 100 },
+  });
+  expect(records[0].look.top).toBe(3);
+  expect(records[1].rounds).toEqual({});
+});
+
+test("the play area and controls stay on screen after rotating the phone", async ({
+  page,
+}) => {
+  await enter(page, "ballet");
+  await click(page, "#start");
+  const lane = page.locator(".lane").nth(1);
+  for (const viewport of [
+    { width: 390, height: 664 },
+    { width: 844, height: 390 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const inside = (node) => {
+            const box = node.getBoundingClientRect();
+            return (
+              box.left >= -1 &&
+              box.top >= -1 &&
+              box.right <= innerWidth + 1 &&
+              box.bottom <= innerHeight + 1
+            );
+          };
+          return (
+            [...document.querySelectorAll("#arena,#pause,.lane")].every(
+              inside,
+            ) &&
+            [...document.querySelectorAll(".lane")].every((lane) => {
+              const { x, y, width, height } = lane.getBoundingClientRect();
+              return lane.contains(
+                document.elementFromPoint(x + width / 2, y + height * 0.8),
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await page.clock.fastForward(1530);
+  await lane.dispatchEvent("pointerdown", {
+    isPrimary: true,
+    pointerId: 1,
+    button: 0,
+  });
+  await expect(page.locator("#points")).toHaveText("100");
 });
