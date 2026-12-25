@@ -1,9 +1,9 @@
-import { staticMotion } from "./rig.js?v=tailoring";
-import { drawRigged } from "./rig-figure.js?v=tailoring";
-import { buildings, normalizeLook } from "./rules.js?v=tailoring";
-import { complexions, dyes, irises, drawHead } from "./portrait.js?v=tailoring";
-import { bareFoot } from "./figure.js?v=tailoring";
-import { clothes, accessoryPieces } from "./wardrobe.js?v=tailoring";
+import { staticMotion } from "./rig.js?v=collection";
+import { drawRigged } from "./rig-figure.js?v=collection";
+import { buildings, normalizeLook } from "./rules.js?v=collection";
+import { complexions, dyes, irises, drawHead } from "./portrait.js?v=collection";
+import { bareFoot } from "./figure.js?v=collection";
+import { clothes, accessoryPieces } from "./wardrobe.js?v=collection";
 
 const directory = new URL("../assets/print/", import.meta.url);
 export const printURL = (key) => new URL(key + ".webp", directory).href;
@@ -90,16 +90,23 @@ export async function prepareAvatar(canvas, look) {
   revisions.set(canvas, revision);
   const top = clothes.top[look.top],
     pieces = accessoryPieces(look.accessories);
-  const [wig, shirt, sleeve, bottom, foot, ...accessories] = await Promise.all(
-    [
-      "wig-" + look.hair,
-      top.art,
-      top.sleeve,
-      clothes.bottom[look.bottom].art,
-      clothes.feet[look.feet].art,
-      ...pieces.map((piece) => piece.art),
-    ].map(bitmap),
-  );
+  const [wig, shirt, sleeve, bottom, foot, ornaments] = await Promise.all([
+    bitmap("wig-" + look.hair),
+    bitmap(top.art),
+    bitmap(top.sleeve),
+    bitmap(clothes.bottom[look.bottom].art),
+    bitmap(clothes.feet[look.feet].art),
+    Promise.all(
+      pieces.map(async (piece) => {
+        const [image, sleeve, mate] = await Promise.all([
+          bitmap(piece.sprite || piece.art),
+          bitmap(piece.sleeve),
+          bitmap(piece.mate),
+        ]);
+        return [piece.slot, { piece, image, sleeve, mate }];
+      }),
+    ),
+  ]);
   if (!canvas.isConnected || revisions.get(canvas) !== revision) return;
   const images = {
     wig,
@@ -107,9 +114,7 @@ export async function prepareAvatar(canvas, look) {
     sleeve,
     bottom,
     foot,
-    ornaments: Object.fromEntries(
-      pieces.map((piece, i) => [piece.slot, { piece, image: accessories[i] }]),
-    ),
+    ornaments: Object.fromEntries(ornaments),
   };
   const c = canvas.getContext("2d");
   function resize() {

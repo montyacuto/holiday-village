@@ -1,7 +1,15 @@
-import { clothes } from "./wardrobe.js?v=tailoring";
-import { complexions, drawHead } from "./portrait.js?v=tailoring";
-import { path, stamp, shoe } from "./figure.js?v=tailoring";
-import { skeleton } from "./rig.js?v=tailoring";
+import { clothes } from "./wardrobe.js?v=collection";
+import { complexions } from "./portrait.js?v=collection";
+import { path, stamp, shoe, footBase } from "./figure.js?v=collection";
+import { skeleton } from "./rig.js?v=collection";
+import {
+  drawNeckBack,
+  drawChestAccessories,
+  drawDressedHead,
+  drawHipAccessories,
+  drawForearmAccessories,
+  drawLegAccessories,
+} from "./rig-accessories.js?v=collection";
 
 // Fit lines are registered to each print in a 200 × 200 square. The sleeve
 // edge ends outside the cuff so a bow, peplum or shirt hem stays on the torso.
@@ -41,6 +49,19 @@ const cuts = {
     neck: "M69 -2 H131 Q126 19 102 22 Q79 22 69 3Z",
     cuff: [24, 112],
   },
+  "rugby-shirt": {
+    arm: "M0 0 H45 Q52 32 48 62 L46 84 L39 101 H0Z",
+    neck: "M80 -2 H124 L122 13 Q117 28 102 45 Q92 35 81 16Z",
+    cuff: [21, 82],
+  },
+  "gothic-bodice": {
+    transparentNeck: true,
+    neck: "M43 -2 H155 Q139 35 100 49 Q63 34 43 0Z",
+  },
+  "sugarplum-top": {
+    transparentNeck: true,
+    neck: "M52 -2 H148 Q140 32 100 37 Q61 33 52 0Z",
+  },
   "cotton-wrap": { neck: "M74 -2 H128 Q126 13 100 53 Q81 24 74 1Z" },
   "fern-bodice": { neck: "M26 -2 H167 Q154 42 99 43 Q48 41 26 0Z" },
   "parade-vest": {
@@ -49,6 +70,105 @@ const cuts = {
   "berry-vest": { neck: "M55 -2 H144 Q140 33 102 73 Q70 40 55 1Z" },
 };
 const yoke = new WeakMap();
+
+// Only the narrow strip that straddles an armscye stretches. Its torso edge
+// stays sewn to the front; its other edge follows the rotated sleeve cap.
+// The original painted pixels continue across the join, including stripes.
+function seamRows(edge, right, width, height, y) {
+  const rows = [];
+  const ctx = document.createElement("canvas").getContext("2d");
+  for (let v = 0; y + (v / 200) * height <= 77; v += 8) {
+    if (!ctx.isPointInPath(edge, 1, v + 0.01)) break;
+    let lo = 0,
+      hi = 100;
+    for (let j = 0; j < 9; j++) {
+      const mid = (lo + hi) / 2;
+      if (ctx.isPointInPath(edge, mid, v + 0.01)) lo = mid;
+      else hi = mid;
+    }
+    const row = [-4, 0, 4].map((delta) => {
+      const u = right ? 200 - lo - delta : lo + delta;
+      return {
+        u: u / 200,
+        v: v / 200,
+        x: 80 + (u / 200 - 0.5) * width,
+        y: y + (v / 200) * height,
+      };
+    });
+    rows.push(row);
+  }
+  return rows;
+}
+function texturedTriangle(c, image, a, b, d) {
+  const dx = b.u - a.u,
+    dy = b.v - a.v,
+    ex = d.u - a.u,
+    ey = d.v - a.v;
+  const det = dx * ey - ex * dy;
+  const ax = ((b.x - a.x) * ey - (d.x - a.x) * dy) / det;
+  const ay = ((b.y - a.y) * ey - (d.y - a.y) * dy) / det;
+  const bx = ((d.x - a.x) * dx - (b.x - a.x) * ex) / det;
+  const by = ((d.y - a.y) * dx - (b.y - a.y) * ex) / det;
+  if (Math.abs(ax * by - ay * bx) < 0.01) return;
+  c.save();
+  // Cover the half-pixel antialias fringe on the diagonal shared by two cells.
+  const cx = (a.x + b.x + d.x) / 3,
+    cy = (a.y + b.y + d.y) / 3;
+  c.beginPath();
+  for (const [i, p] of [a, b, d].entries()) {
+    const factor = 1 + 0.26 / Math.max(0.3, Math.hypot(p.x - cx, p.y - cy));
+    const x = cx + (p.x - cx) * factor,
+      y = cy + (p.y - cy) * factor;
+    if (i) c.lineTo(x, y);
+    else c.moveTo(x, y);
+  }
+  c.closePath();
+  c.clip();
+  c.transform(
+    ax,
+    ay,
+    bx,
+    by,
+    a.x - ax * a.u - bx * a.v,
+    a.y - ay * a.u - by * a.v,
+  );
+  c.drawImage(image, 0, 0, 1, 1);
+  c.restore();
+}
+function sewCap(c, pattern, i, shoulder, radians) {
+  const rootX = i ? 95 : 65;
+  radians = Math.atan2(Math.sin(radians), Math.cos(radians));
+  const moving = [1, 0.5, 0].map((weight) => ({
+    cos: Math.cos(radians * weight),
+    sin: Math.sin(radians * weight),
+    lift: (shoulder[1] - 73) * weight,
+  }));
+  let last;
+  for (const row of pattern.joins[i]) {
+    const current = row.map((p, col) => {
+      const m = moving[col],
+        dx = p.x - rootX,
+        dy = p.y - 73;
+      return {
+        ...p,
+        x: rootX + m.cos * dx - m.sin * dy,
+        y: 73 + m.lift + m.sin * dx + m.cos * dy,
+      };
+    });
+    if (last)
+      for (let j = 0; j < 2; j++) {
+        texturedTriangle(
+          c,
+          pattern.image,
+          last[j],
+          last[j + 1],
+          current[j + 1],
+        );
+        texturedTriangle(c, pattern.image, last[j], current[j + 1], current[j]);
+      }
+    last = current;
+  }
+}
 function shirtPattern(image, top) {
   if (yoke.has(image)) return yoke.get(image);
   const cut = cuts[top.art],
@@ -66,8 +186,9 @@ function shirtPattern(image, top) {
   const [front, f] = layer(),
     neck = new Path2D(cut.neck);
   f.globalCompositeOperation = "destination-out";
-  f.fill(neck);
-  const sleeves = [];
+  if (!cut.transparentNeck) f.fill(neck);
+  const sleeves = [],
+    joins = [];
   if (cut.arm) {
     for (const right of [false, true]) {
       const [sleeve, g] = layer(),
@@ -84,6 +205,7 @@ function shirtPattern(image, top) {
       f.fill(edge);
       if (right) f.restore();
       sleeves.push(sleeve);
+      joins.push(seamRows(edge, right, width, top.height, y));
     }
   }
   const [back, bg] = layer();
@@ -95,7 +217,7 @@ function shirtPattern(image, top) {
     neck,
     new DOMMatrix([width / 200, 0, 0, top.height / 200, 80 - width / 2, y]),
   );
-  const pieces = { front, back, sleeves, opening, cut, width, y };
+  const pieces = { image, front, back, sleeves, joins, opening, cut, width, y };
   yoke.set(image, pieces);
   return pieces;
 }
@@ -291,7 +413,7 @@ function clothLimb(c, bones, widths, colors, patches) {
   c.restore();
 }
 const seats = new WeakMap();
-function trousers(c, image, piece, legs) {
+function trousers(c, image, piece, legs, tucked) {
   const white = piece.art === "dobok-trousers",
     w = white ? 8 : 9.3;
   const colors = white
@@ -304,7 +426,7 @@ function trousers(c, image, piece, legs) {
   );
   for (const [i, leg] of legs.entries()) {
     const [hip, knee, ankle] = leg,
-      hem = mix(knee, ankle, 0.975);
+      hem = mix(knee, ankle, tucked ? 0.37 : 0.975);
     const col = i
       ? [
           [0.56, 0.84],
@@ -317,7 +439,7 @@ function trousers(c, image, piece, legs) {
     clothLimb(
       c,
       [hip, knee, hem],
-      [w, w * 1.05, w * 0.93, w * 1.08, piece.trousers.cuff],
+      [w, w * 1.05, w * 0.93, w * 1.08, tucked ? 5.5 : piece.trousers.cuff],
       colors,
       image && clothStrips(image, i, col, [0.29, 0.65, 0.99]),
     );
@@ -339,9 +461,139 @@ function trousers(c, image, piece, legs) {
   }
   stamp(c, seats.get(image), 80, 108, piece.trousers.width, 29, 0.5, 0);
 }
-function ornament(c, items, slot) {
-  const item = items[slot];
-  if (item) stamp(c, item.image, ...item.piece.fit);
+// The high waist stays on the pelvis. The two cuffed panels below it pivot
+// independently at the hip, carrying their pockets with them through a kick.
+function shorts(c, image, piece, legs) {
+  const { width, height, color } = piece;
+  const top = 107.6,
+    left = 80 - width / 2;
+  path(
+    c,
+    "M68 109 Q80 106 92 109 L96 128 Q92 133 80 136 Q68 133 64 129Z",
+    color,
+  );
+  if (!image) return;
+  const rotations = legs.map(([hip, knee]) => ({
+    hip,
+    radians: Math.atan2(knee[1] - hip[1], knee[0] - hip[0]) - Math.PI / 2,
+  }));
+  function rotatePanel(point, leg, weight) {
+    const { hip, radians } = rotations[leg],
+      theta = radians * weight;
+    const x = point[0] - hip[0],
+      y = point[1] - hip[1];
+    return [
+      hip[0] + x * Math.cos(theta) - y * Math.sin(theta),
+      hip[1] + x * Math.sin(theta) + y * Math.cos(theta),
+    ];
+  }
+  for (const side of [0, 1]) {
+    let last;
+    for (const v of [0, 0.19, 0.35, 0.48, 0.59, 0.73, 1]) {
+      // Both legs share the sewn rise down to the fork. Beyond it the
+      // cuff and pocket move with their own thigh, including during a kick.
+      const weight = Math.max(0, Math.min(1, (v - 0.16) / 0.4));
+      const split = Math.max(0, Math.min(1, (v - 0.53) / 0.22));
+      const row = [0, 0.5, 1].map((fraction) => {
+        const u = (side + fraction) / 2,
+          p = [left + width * u, top + height * v];
+        const pose = rotatePanel(p, side, weight);
+        const other = rotatePanel(p, 1 - side, weight);
+        const center = 1 - Math.min(1, Math.abs(u - 0.5) * 4);
+        const [x, y] = mix(pose, other, center * (1 - split) * 0.5);
+        return { u, v, x, y };
+      });
+      if (last)
+        for (let k = 0; k < 2; k++) {
+          texturedTriangle(c, image, last[k], last[k + 1], row[k + 1]);
+          texturedTriangle(c, image, last[k], row[k + 1], row[k]);
+        }
+      last = row;
+    }
+  }
+}
+
+const outerFits = {
+  "bat-cardigan": { cuff: 0.89, halfWidth: 9.5, wing: 0.9 },
+  "ribbon-bolero": { cuff: 0.68, halfWidth: 8.1, wing: 0 },
+};
+// A printed sleeve spans both bones. Fabric stations describe the cuff,
+// forearm, elbow, upper arm and rounded sleeve head. The cardigan's scalloped
+// edge stays linked to the side seam and opens into a wing as the arms rise.
+function layerSleeve(c, layer, arm, side) {
+  if (!layer?.sleeve) return;
+  const fit = outerFits[layer.piece.art];
+  const [root, elbow, wrist] = arm.bones,
+    d = unit(root, elbow),
+    f = unit(elbow, wrist);
+  const end = mix(elbow, wrist, fit.cuff),
+    out = side ? 1 : -1;
+  const opened = Math.max(0, Math.min(1, 1 - d[1]));
+  const ease = unit([0, 0], [d[0] + f[0], d[1] + f[1]]);
+  const start = plus(root, d, -4.9);
+  const wingRoot = [root[0] + out * 0.5, 95];
+  const widths = [
+    fit.halfWidth,
+    fit.halfWidth,
+    fit.halfWidth + 0.9,
+    fit.halfWidth * 0.95,
+    fit.halfWidth * 0.83,
+    fit.halfWidth * 0.71,
+  ];
+  const stations = [
+    [0, start, d, 0],
+    [0.24, mix(root, elbow, 0.32), d, 0.46],
+    [0.52, elbow, ease, 0.75],
+    [0.68, mix(elbow, end, 0.3), f, 0.72],
+    [0.85, mix(elbow, end, 0.73), f, 0.38],
+    [1, end, f, 0],
+  ];
+  let last;
+  if (fit.wing)
+    for (const [j, [v, center, axis, pull]] of stations.entries()) {
+      const n = normal(axis),
+        w = widths[j];
+      const trailing = mix(
+        plus(center, n, -out * w),
+        wingRoot,
+        pull * opened * fit.wing,
+      );
+      const row = [trailing, center].map(([x, y], index) => ({
+        x,
+        y,
+        u: index * 0.53,
+        v,
+      }));
+      if (last) {
+        texturedTriangle(c, layer.sleeve, last[0], last[1], row[1]);
+        texturedTriangle(c, layer.sleeve, last[0], row[1], row[0]);
+      }
+      last = row;
+    }
+  // The fitted sleeve always encloses both arm bones. Its separate drape can
+  // fold back on itself when the wrist passes above the head.
+  const colors = fit.wing
+    ? ["#60374c", "#483043", "#855971"]
+    : ["#ecdbb9", "#9b8066", "#c1a789"];
+  const strip = clothStrips(
+    layer.sleeve,
+    "cable",
+    [
+      [0.28, 0.75],
+      [0.32, 0.72],
+    ],
+    [0.045, 0.55, 0.97],
+  );
+  clothLimb(
+    c,
+    [root, elbow, end],
+    fit.wing ? [6.0, 7.4, 6.2, 6.8, 4.25] : [5.65, 6.65, 5.4, 6.1, 3.9],
+    colors,
+    strip,
+  );
+}
+function layerBody(c, layer) {
+  if (layer) stamp(c, layer.image, ...layer.piece.fit);
 }
 function arm(c, rig, i, skin, top, pattern, sleeve, items) {
   const bones = rig.bones,
@@ -386,18 +638,20 @@ function arm(c, rig, i, skin, top, pattern, sleeve, items) {
     // the rotating cap to the side seam throughout the shoulder lift.
     const start = plus(a, d, Math.max(1, length - 3));
     skinLimb(c, [start, b, z], [3.95, 4.2, 3.05, 4, 1.85], skin);
-    const inner = i ? -1 : 1;
-    const seam = [rootX + inner * 1.6, 82];
+    const inward = i ? -1 : 1;
+    const inset = plus(a, d, length * 0.77);
+    const seam = [rootX + inward * 1.1, 84.4];
     path(
       c,
-      `M${plus(cuff, n, 3.8)} Q${plus(a, n, 6)} ${plus(a, d, -4)}
-        Q${[rootX + inner * 4, a[1] - 2]} ${seam}
-        Q${plus(mix(a, cuff, 0.5), n, inner * 3.8)} ${plus(cuff, n, -3.8)}Z`,
+      `M${plus(inset, n, -inward * 3.5)} Q${plus(a, n, -inward * 4.5)} ${plus(a, d, -3.5)}
+      L${[rootX + inward * 5, 70]} L${seam}
+      Q${plus(mix(a, inset, 0.57), n, inward * 4.4)} ${plus(inset, n, inward * 3.5)}Z`,
       top.color,
     );
     const angle =
       Math.atan2(b[1] - a[1], b[0] - a[0]) -
       Math.atan2(py - 73, px - (i ? 95 : 65));
+    sewCap(c, pattern, i, a, angle);
     c.save();
     c.translate(...a);
     c.rotate(angle);
@@ -405,6 +659,7 @@ function arm(c, rig, i, skin, top, pattern, sleeve, items) {
     stamp(c, pattern.sleeves[i], 80, y, width, top.height, 0.5, 0);
     c.restore();
   } else skinLimb(c, bones, [4.45, 5, 3.05, 4, 1.85], skin);
+  layerSleeve(c, items.outer, rig, i);
   c.save();
   c.translate(...z);
   c.rotate(rig.handAngle);
@@ -416,24 +671,43 @@ function arm(c, rig, i, skin, top, pattern, sleeve, items) {
     0.67,
   );
   c.restore();
-  c.save();
-  c.translate(...z);
-  c.rotate(Math.atan2(z[1] - b[1], z[0] - b[0]) - Math.PI / 2);
-  ornament(c, items, i ? "leftWrist" : "rightWrist");
-  c.restore();
+  const covered = Math.max(
+    top.sleeve ? 0.92 : 0,
+    outerFits[items.outer?.piece.art]?.cuff || 0,
+  );
+  drawForearmAccessories(c, items, rig, i, covered);
 }
-function torso(c, top, pattern, skin, rig) {
+function torso(c, top, pattern, skin, rig, items) {
   if (!pattern) return;
   const { front, back, opening, width, y } = pattern;
-  // Shoulder sockets meet both the raising deltoid and the stationary collar.
-  const rise = 73 - rig.arms[0].bones[0][1],
-    seam = top.sleeve ? "#e7dccb" : top.color;
-  path(
-    c,
-    `M62.6 ${73 - rise} Q64 ${69 - rise} 68.5 68 L74 65 L86 65 L91.5 68 Q96 ${69 - rise} 97.4 ${73 - rise} Q94 78 93 83 L67 83 Q66 78 62.6 ${73 - rise}Z`,
-    pattern.sleeves.length || top.sleeve ? seam : skin[1],
-  );
+  // Continuous shoulders run from the arm roots into the neck. Front prints
+  // conceal the inner portion; open shoulders and low necks reveal the skin.
+  const rise = 73 - rig.arms[0].bones[0][1];
+  const covered = pattern.sleeves.length || top.sleeve;
+  if (covered)
+    path(
+      c,
+      `M63.3 ${73 - rise} Q64 ${69 - rise} 68.5 68 L74 65 L86 65 L91.5 68 Q96 ${69 - rise} 96.7 ${73 - rise} Q93.3 78 92.8 83 H67.2 Q66.7 78 63.3 ${73 - rise}Z`,
+      top.color,
+    );
+  else
+    path(
+      c,
+      `M75.4 55 Q76.7 61 73.5 63.6
+      Q70 65.7 66.8 ${67.7 - rise * 0.45} Q62.1 ${68.1 - rise} 61.7 ${73.4 - rise}
+      Q64.9 76.8 66.9 83.3 L93.1 83.3 Q95.1 76.8 98.3 ${73.4 - rise}
+      Q97.9 ${68.1 - rise} 93.2 ${67.7 - rise * 0.45} Q90 65.7 86.5 63.6
+      Q83.3 61 84.6 55Z`,
+      skin[1],
+    );
+  if (top.sleeve)
+    path(
+      c,
+      `M62.4 ${71 - rise} Q64 ${66.5 - rise} 68.2 66.2 L73 64 H87 L91.8 66.2 Q96 ${66.5 - rise} 97.6 ${71 - rise} L94 78 H66Z`,
+      top.color,
+    );
   stamp(c, back, 80, y, width, top.height, 0.5, 0);
+  drawNeckBack(c, items);
   c.save();
   c.clip(opening);
   path(
@@ -448,14 +722,43 @@ function torso(c, top, pattern, skin, rig) {
   // The undershirt extends under both lapels, including their antialiased edges.
   if (top.sleeve)
     path(c, "M72 73.8 Q80 77 88 73.8 L87 83 H73Z", "#f5eddd", "#c0b5a3", 0.48);
+  if (!top.tucked) {
+    stamp(c, front, 80, y, width, top.height, 0.5, 0);
+    return;
+  }
+  // The bodice's decorative peplum belongs below the waistband. Bring the
+  // printed waist down into the band in one continuous, gently fitted contour.
+  const waist = 94,
+    hem = 115,
+    sourceWaist = ((waist - y) / top.height) * front.height;
   c.save();
-  if (top.tucked)
-    c.clip(
-      new Path2D(
-        "M0 0 H160 V100 H99 Q95 104 92 109 L91 115 H69 L68 109 Q65 104 61 100 H0Z",
-      ),
-    );
-  stamp(c, front, 80, y, width, top.height, 0.5, 0);
+  c.clip(
+    new Path2D(
+      "M0 0 H160 V88 H98 Q94 90 93.2 96 Q92.5 100 94.3 110 L94 116 H66 L65.7 110 Q67.5 100 66.8 96 Q66 90 62 88 H0Z",
+    ),
+  );
+  c.drawImage(
+    front,
+    0,
+    0,
+    front.width,
+    sourceWaist,
+    80 - width / 2,
+    y,
+    width,
+    waist - y + 0.1,
+  );
+  c.drawImage(
+    front,
+    0,
+    sourceWaist,
+    front.width,
+    front.height * 0.84 - sourceWaist,
+    80 - width / 2,
+    waist,
+    width,
+    hem - waist,
+  );
   c.restore();
 }
 function skirt(c, image, piece, rig) {
@@ -484,13 +787,16 @@ export function drawRigged(c, look, motion, images, portrait) {
   }
   for (const [i, leg] of r.legs.entries()) {
     if (!lower.trousers) skinLimb(c, leg, [5.9, 7.25, 4.05, 6.35, 2.65], skin);
-    shoe(c, foot, clothes.feet[look.feet], leg, i, skin, i ? r.foot : 0);
+    footBase(c, clothes.feet[look.feet], leg, i, skin, i ? r.foot : 0);
   }
   c.save();
   turn(c, [80, 110], r.chest);
   path(c, "M69 89 H91 L92 118 Q80 122 68 118Z", top.color);
   c.restore();
-  if (lower.trousers) trousers(c, bottom, lower, r.legs);
+  const hasSkirt = !lower.trousers && !lower.shorts;
+  if (lower.trousers)
+    trousers(c, bottom, lower, r.legs, Boolean(ornaments.calves));
+  else if (lower.shorts) shorts(c, bottom, lower, r.legs);
   else {
     path(
       c,
@@ -507,24 +813,30 @@ export function drawRigged(c, look, motion, images, portrait) {
         lower.color,
       );
     }
-    if (!top.tucked) skirt(c, bottom, lower, r);
   }
+  for (const [i, leg] of r.legs.entries()) {
+    const feet = clothes.feet[look.feet];
+    drawLegAccessories(c, ornaments, leg, i, lower, feet);
+    shoe(c, foot, feet, leg, i, i ? r.foot : 0);
+  }
+  if (hasSkirt && !top.tucked) skirt(c, bottom, lower, r);
   c.save();
   turn(c, [80, 110], r.chest);
   r.arms.forEach((a, i) => arm(c, a, i, skin, top, pattern, sleeve, ornaments));
-  torso(c, top, pattern, skin, r);
-  ornament(c, ornaments, "neck");
-  ornament(c, ornaments, "lapel");
+  torso(c, top, pattern, skin, r, ornaments);
+  layerBody(c, ornaments.outer);
+  drawChestAccessories(c, ornaments, top);
   c.save();
   turn(c, [80, 59], r.head);
-  drawHead(c, look, wig);
-  for (const slot of ["eyes", "crown", "pin"]) ornament(c, ornaments, slot);
+  drawDressedHead(c, look, wig, ornaments);
   c.restore();
   c.restore();
-  if (!lower.trousers && top.tucked) skirt(c, bottom, lower, r);
+  if (hasSkirt && top.tucked) skirt(c, bottom, lower, r);
   c.save();
-  turn(c, [80, 109], lower.trousers ? 0 : r.skirt);
-  ornament(c, ornaments, "hip");
+  // The uniform belt moves with its jacket. Skirt waistbands follow the hips.
+  if (top.sleeve || top.art === "jacket") turn(c, [80, 110], r.chest);
+  else if (hasSkirt) turn(c, [80, 109], r.skirt);
+  drawHipAccessories(c, ornaments, lower, top);
   c.restore();
   // Reuse the actual arm surface where the forearm passes in front of clothes.
   // Clip along the forearm so the original outer contour is identical at the elbow.
@@ -537,7 +849,12 @@ export function drawRigged(c, look, motion, images, portrait) {
       n = normal(d),
       base = plus(b, d, 1.2),
       tip = plus(z, d, 10),
-      w = top.sleeve ? 8 : 4.8;
+      w =
+        top.sleeve || ornaments.outer?.sleeve
+          ? 9
+          : ornaments.forearms
+            ? 6.5
+            : 4.8;
     c.save();
     c.clip(
       new Path2D(

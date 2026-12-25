@@ -151,3 +151,52 @@ test("worn accessories migrate once, share compatible spots, and stay independen
   assert.deepEqual(toggleAccessory(withBeads, null), []);
   assert.deepEqual(old.accessories, ["tiara"]);
 });
+
+test("the fifteen wardrobe designs can be worn as separate pieces and in coordinated outfits", async () => {
+  const { clothes, outfits, wearOutfit } =
+    await import("../site/js/wardrobe.js");
+  const groups = {
+    top: ["rugby-shirt", "gothic-bodice", "sugarplum-top"],
+    bottom: ["cargo-shorts", "window-skirt", "bubble-skirt"],
+    feet: ["checker-creepers", "ribbon-sneakers"],
+    accessory: [
+      "patch-vest",
+      "bat-cardigan",
+      "zipper-warmers",
+      "striped-warmers",
+      "web-collar",
+      "misfit-earrings",
+      "gig-pouch",
+      "ribbon-bolero",
+      "pearl-pins",
+      "blush-earmuffs",
+    ],
+  };
+  for (const [slot, ids] of Object.entries(groups)) {
+    for (const id of ids) {
+      const matches = clothes[slot].filter((piece) => piece.art === id);
+      assert.equal(matches.length, 1, slot + " " + id);
+    }
+  }
+  const saved = normalizeLook({
+    accessories: [
+      "stud-cuff",
+      "striped-warmers",
+      "zipper-warmers",
+      "misfit-earrings",
+    ],
+  });
+  for (const [name, top, bottom] of [
+    ["After-school punk", "rugby-shirt", "cargo-shorts"],
+    ["Gothic window dress", "gothic-bodice", "window-skirt"],
+    ["Sugarplum party", "sugarplum-top", "bubble-skirt"],
+  ]) {
+    const look = wearOutfit(
+      saved,
+      outfits.find((o) => o.name === name),
+    );
+    assert.equal(clothes.top[look.top].art, top);
+    assert.equal(clothes.bottom[look.bottom].art, bottom);
+    assert.deepEqual(normalizeLook(look), look);
+  }
+});

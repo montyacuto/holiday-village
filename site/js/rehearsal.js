@@ -1,7 +1,7 @@
-import { outfits, clothes } from "./wardrobe.js?v=tailoring";
-import { normalizeLook } from "./rules.js?v=tailoring";
-import { prepareAvatar } from "./art.js?v=tailoring";
-import { clips, sampleMotion } from "./rig.js?v=tailoring";
+import { outfits, clothes } from "./wardrobe.js?v=collection";
+import { normalizeLook } from "./rules.js?v=collection";
+import { prepareAvatar } from "./art.js?v=collection";
+import { clips, sampleMotion } from "./rig.js?v=collection";
 
 export const rehearsalMarkup = `<section class="module rehearsal room-ballet">
   <header class="rehearsal-heading"><button class="back" id="leave-rehearsal"></button><h1>Dress rehearsal</h1></header>

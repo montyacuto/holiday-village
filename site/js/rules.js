@@ -1,4 +1,4 @@
-import { clothes, wearAccessories } from "./wardrobe.js?v=tailoring";
+import { clothes, wearAccessories } from "./wardrobe.js?v=collection";
 export const KEY = "winterpost:holiday-village:v1";
 export const buildings = [
   {

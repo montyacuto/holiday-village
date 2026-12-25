@@ -1,0 +1,318 @@
+import { test, expect } from "@playwright/test";
+
+// Sample the rendered doll in rig coordinates. The wardrobe uses a wider backing
+// canvas than the 160-unit figure and WebKit uses a different device scale.
+test.beforeEach(async ({ page }) => {
+  await page.goto("./");
+  await page.evaluate(async () => {
+    const version = new URL(document.querySelector("script[type=module]").src)
+      .search;
+    const { prepareAvatar, frameWidth, frameInset } = await import(
+      "./js/art.js" + version
+    );
+    const { defaultLook } = await import("./js/rules.js" + version);
+    const { clothes } = await import("./js/wardrobe.js" + version);
+    const { sampleMotion, skeleton } = await import("./js/rig.js" + version);
+    async function figure(look) {
+      const canvas = document.createElement("canvas");
+      canvas.style.cssText = "position:fixed;top:0;left:-2000px";
+      canvas.style.width = 432 / Math.min(2, devicePixelRatio) + "px";
+      document.body.append(canvas);
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const avatar = await prepareAvatar(canvas, {
+        ...defaultLook,
+        hair: 2,
+        ...look,
+      });
+      return (motion = "stand") => {
+        avatar.draw(motion);
+        return ctx.getImageData(0, 0, canvas.width, canvas.height);
+      };
+    }
+    function index(slot, art) {
+      const i = clothes[slot].findIndex((piece) => piece.art === art);
+      if (i < 0) throw Error("Missing " + slot + " piece " + art);
+      return i;
+    }
+    function pixel(frame, x, y) {
+      const scale = frame.width / frameWidth;
+      return (
+        4 *
+        (Math.floor(y * scale) * frame.width +
+          Math.floor((x + frameInset) * scale))
+      );
+    }
+    function delta(a, b, x, y) {
+      const i = pixel(a, x, y);
+      let difference = 0;
+      for (let channel = 0; channel < 4; channel++) {
+        difference = Math.max(
+          difference,
+          Math.abs(a.data[i + channel] - b.data[i + channel]),
+        );
+      }
+      return difference;
+    }
+    function changed(a, b, x0, y0, x1, y1) {
+      let count = 0;
+      for (let y = y0; y <= y1; y += 0.5)
+        for (let x = x0; x <= x1; x += 0.5) if (delta(a, b, x, y) > 15) count++;
+      return count;
+    }
+    function chestPoint([x, y], angle) {
+      return [
+        80 + (x - 80) * Math.cos(angle) - (y - 110) * Math.sin(angle),
+        110 + (x - 80) * Math.sin(angle) + (y - 110) * Math.cos(angle),
+      ];
+    }
+    window.wardrobeProbe = {
+      chestPoint,
+      figure,
+      index,
+      pixel,
+      delta,
+      changed,
+      clothes,
+      sampleMotion,
+      skeleton,
+    };
+  });
+});
+
+test("each standing shoulder is continuous from the sleeve or upper arm to the body", async ({
+  page,
+}) => {
+  const holes = await page.evaluate(async () => {
+    const { figure, clothes, pixel } = window.wardrobeProbe;
+    const result = [];
+    for (let top = 0; top < clothes.top.length; top++) {
+      const frame = (await figure({ top }))();
+      const alpha = (x, y) => frame.data[pixel(frame, x, y) + 3];
+      // Both sides are opaque but a patch of background shows between them.
+      // Check above the armpit, where exposed skin and cloth form one silhouette.
+      for (const side of [-1, 1]) {
+        let found = false;
+        for (let y = 67; y <= 73 && !found; y += 0.5) {
+          for (let d = 10; d <= 21; d += 0.5) {
+            const x = 80 + d * side;
+            if (
+              alpha(x, y) < 120 &&
+              alpha(x - 3, y) > 235 &&
+              alpha(x + 3, y) > 235
+            ) {
+              result.push([clothes.top[top].art, x, y]);
+              found = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+    return result;
+  });
+  expect(holes).toEqual([]);
+});
+
+test("neck accessories wrap around the neck while the back edge stays behind skin", async ({
+  page,
+}) => {
+  const layers = await page.evaluate(async () => {
+    const { figure, index, changed } = window.wardrobeProbe;
+    const look = { top: index("top", "fern-bodice") };
+    const base = (await figure(look))();
+    const counts = [];
+    for (const art of ["star-pendant", "web-collar", "scarf"]) {
+      const worn = (await figure({ ...look, accessories: [art] }))();
+      counts.push({
+        art,
+        left: changed(base, worn, 71, 61, 77.5, 68),
+        right: changed(base, worn, 82.5, 61, 89, 68),
+        nape: changed(base, worn, 79, 61.5, 81, 64),
+        front: changed(base, worn, 74, 68, 85, 82),
+      });
+    }
+    return counts;
+  });
+  for (const { art, left, right, nape, front } of layers) {
+    expect(left, art).toBeGreaterThan(2);
+    expect(right, art).toBeGreaterThan(2);
+    expect(nape, art).toBe(0);
+    expect(front, art).toBeGreaterThan(10);
+  }
+});
+
+test("each open layer keeps the underlying top visible through the center front", async ({
+  page,
+}) => {
+  const faults = await page.evaluate(async () => {
+    const {
+      figure,
+      index,
+      delta,
+      changed,
+      sampleMotion,
+      skeleton,
+      chestPoint,
+    } = window.wardrobeProbe;
+    const result = [];
+    const lighter = { top: index("top", "frost-bodice") };
+    const darker = { top: index("top", "moth-tee") };
+    const base = await figure(darker);
+    const otherBase = await figure(lighter);
+    for (const art of ["patch-vest", "bat-cardigan", "ribbon-bolero"]) {
+      const worn = await figure({ ...darker, accessories: [art] });
+      const other = await figure({ ...lighter, accessories: [art] });
+      for (const pose of [
+        "stand",
+        sampleMotion("ballet", 0.64),
+        sampleMotion("dojang", 0.4),
+      ]) {
+        const plain = base(pose),
+          under = otherBase(pose),
+          front = worn(pose),
+          alternate = other(pose);
+        let showsBase = 0;
+        for (let x = 74; x <= 85; x += 0.5)
+          for (let y = 78; y <= 94; y += 0.5)
+            if (
+              delta(plain, under, x, y) > 35 &&
+              delta(plain, front, x, y) < 6 &&
+              delta(under, alternate, x, y) < 6
+            )
+              showsBase++;
+        if (showsBase < 18 || changed(front, plain, 60, 68, 100, 96) < 50)
+          result.push([art, showsBase]);
+        if (pose !== "stand" && art !== "patch-vest") {
+          const rig = skeleton(pose);
+          for (const {
+            bones: [shoulder, elbow],
+          } of rig.arms) {
+            const halfArm = shoulder.map((v, i) => (v + elbow[i]) / 2);
+            const [x, y] = chestPoint(halfArm, rig.chest);
+            if (changed(plain, front, x - 2, y - 2, x + 2, y + 2) < 7)
+              result.push([art, "missing sleeve", x, y]);
+          }
+        }
+      }
+    }
+    return result;
+  });
+  expect(faults).toEqual([]);
+});
+
+test("the arm and leg warmers follow both moving bones", async ({ page }) => {
+  const faults = await page.evaluate(async () => {
+    const { figure, index, delta, sampleMotion, skeleton, chestPoint } =
+      window.wardrobeProbe;
+    const look = {
+      top: index("top", "fern-bodice"),
+      bottom: index("bottom", "tulle"),
+    };
+    const bare = await figure(look);
+    const equipped = await Promise.all(
+      ["zipper-warmers", "striped-warmers"].map((art) =>
+        figure({ ...look, accessories: [art] }),
+      ),
+    );
+    const result = [];
+    function nearSegment(x, y, [[ax, ay], [bx, by]]) {
+      const dx = bx - ax,
+        dy = by - ay;
+      const t = Math.max(
+        0,
+        Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)),
+      );
+      return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+    }
+    for (const clip of ["ballet", "dojang"])
+      for (const t of [0, 0.34, 0.63, 0.81]) {
+        const pose = sampleMotion(clip, t),
+          rig = skeleton(pose);
+        const arms = rig.arms.map(({ bones }) =>
+          bones.slice(1).map((p) => chestPoint(p, rig.chest)),
+        );
+        const legs = rig.legs.map((bones) => bones.slice(1));
+        const before = bare(pose);
+        for (const [i, segments] of [arms, legs].entries()) {
+          const after = equipped[i](pose);
+          const on = [0, 0];
+          let stray = 0;
+          for (let y = 10; y <= 230; y++)
+            for (let x = 0; x <= 184; x++) {
+              if (delta(before, after, x, y) <= 24) continue;
+              const distances = segments.map((line) => nearSegment(x, y, line));
+              const nearest = distances[0] <= distances[1] ? 0 : 1;
+              if (distances[nearest] <= 12) on[nearest]++;
+              else stray++;
+            }
+          if (Math.min(...on) < 12 || stray > 2)
+            result.push([clip, t, i, on, stray]);
+        }
+      }
+    return result;
+  });
+  expect(faults).toEqual([]);
+});
+
+test("cargo hems cover the moving thighs and leave both shins bare", async ({
+  page,
+}) => {
+  const failures = await page.evaluate(async () => {
+    const { figure, index, delta, pixel, sampleMotion, skeleton } =
+      window.wardrobeProbe;
+    const bottom = index("bottom", "cargo-shorts");
+    const compare = await Promise.all(
+      [0, 4].map((skin) => figure({ bottom, skin })),
+    );
+    const result = [];
+    for (const t of [0, 0.27, 0.34, 0.5, 0.71, 0.94]) {
+      const pose = sampleMotion("dojang", t),
+        rig = skeleton(pose);
+      const [light, dark] = compare.map((draw) => draw(pose));
+      for (const [i, [hip, knee, ankle]] of rig.legs.entries()) {
+        const thigh = hip.map((v, j) => v + (knee[j] - v) * 0.35);
+        const shin = knee.map((v, j) => v + (ankle[j] - v) * 0.5);
+        if (
+          light.data[pixel(light, ...thigh) + 3] < 240 ||
+          delta(light, dark, ...thigh) > 10
+        )
+          result.push([t, i, "thigh"]);
+        if (delta(light, dark, ...shin) < 20) result.push([t, i, "shin"]);
+      }
+    }
+    return result;
+  });
+  expect(failures).toEqual([]);
+});
+
+test("earrings sit under long hair and the pearl pins move to the bun", async ({
+  page,
+}) => {
+  const counts = await page.evaluate(async () => {
+    const { figure, changed } = window.wardrobeProbe;
+    const count = {};
+    for (const [style, hair] of [
+      ["waves", 0],
+      ["bun", 1],
+      ["crop", 2],
+    ]) {
+      const base = (await figure({ hair }))();
+      const pins = (await figure({ hair, accessories: ["pearl-pins"] }))();
+      const ears = (await figure({ hair, accessories: ["misfit-earrings"] }))();
+      count[style] = {
+        left: changed(base, ears, 63, 49, 72, 60),
+        right: changed(base, ears, 88, 49, 97, 60),
+        bun: changed(base, pins, 69, 18, 91, 31),
+        temple: changed(base, pins, 58, 32, 75, 44),
+      };
+    }
+    return count;
+  });
+  expect(counts.crop.left).toBeGreaterThan(6);
+  expect(counts.crop.right).toBeGreaterThan(6);
+  expect(counts.waves.left + counts.waves.right).toBeLessThan(
+    counts.crop.left + counts.crop.right,
+  );
+  expect(counts.bun.bun).toBeGreaterThan(6);
+  expect(counts.crop.temple).toBeGreaterThan(6);
+});

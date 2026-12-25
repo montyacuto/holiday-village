@@ -50,7 +50,7 @@ function coloredHair(image, index) {
   versions.set(index, layer);
   return layer;
 }
-export function drawHead(c, look, wig) {
+export function drawHead(c, look, wig, beforeHair, plainBun = false) {
   const [shadow, skin, light] = complexions[look.skin];
   const [root, mid] = dyes[look.hairColor];
   function path(d, fill, stroke, width = 1) {
@@ -131,7 +131,14 @@ export function drawHead(c, look, wig) {
     shadow,
     0.9,
   );
+  c.restore();
+  // The temples of glasses and pierced ears sit below the painted locks.
+  beforeHair?.();
   if (wig) {
+    c.save();
+    c.translate(80, 46);
+    c.scale(0.46, 0.46);
+    c.translate(-50, -54);
     const [cx, ey, spacing, chin] = registration[look.hair];
     const sx = 28 / spacing,
       sy = 31 / chin;
@@ -142,7 +149,7 @@ export function drawHead(c, look, wig) {
       240 * sx,
       240 * sy,
     );
-    if (look.hair === 1) {
+    if (look.hair === 1 && !plainBun) {
       c.save();
       c.translate(50 + (153 - cx) * sx, 54 + (42 - ey) * sy);
       c.scale(sx, sy);
@@ -162,6 +169,6 @@ export function drawHead(c, look, wig) {
       );
       c.restore();
     }
+    c.restore();
   }
-  c.restore();
 }

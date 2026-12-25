@@ -1,10 +1,10 @@
-import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=tailoring";
+import { runRehearsal, rehearsalMarkup } from "./rehearsal.js?v=collection";
 import {
   outfits,
   clothes,
   toggleAccessory,
   wearOutfit,
-} from "./wardrobe.js?v=tailoring";
+} from "./wardrobe.js?v=collection";
 import {
   KEY,
   buildings,
@@ -14,15 +14,15 @@ import {
   cleanName,
   finishRound,
   finishedVillage,
-} from "./rules.js?v=tailoring";
+} from "./rules.js?v=collection";
 import {
   town,
   avatar,
   choicePicture,
   paintHairSample,
   paintFootSample,
-} from "./art.js?v=tailoring";
-import { playRound } from "./games.js?v=tailoring";
+} from "./art.js?v=collection";
+import { playRound } from "./games.js?v=collection";
 
 const app = document.querySelector("#app"),
   menu = document.querySelector("#menu"),
@@ -262,10 +262,11 @@ function wardrobe(initialLook = person.look, field = "top") {
     );
     if (extras) {
       const sections = [
+        ["Outer layers", ["outer"]],
         ["Hair", ["crown", "pin"]],
-        ["Face & neck", ["eyes", "neck"]],
+        ["Face & neck", ["eyes", "ears", "neck"]],
         ["Clothing", ["lapel", "hip"]],
-        ["Wrists", ["leftWrist", "rightWrist"]],
+        ["Arms & legs", ["leftWrist", "rightWrist", "forearms", "calves"]],
       ];
       options.innerHTML =
         `<div class="accessory-tools"><p>Tap to wear or remove. One piece per spot.</p><button data-choice="0">Clear all</button></div>` +
@@ -277,9 +278,14 @@ function wardrobe(initialLook = person.look, field = "top") {
           .join("");
     } else options.innerHTML = cards.join("");
     options.scrollTop = previousScroll;
-    options.querySelectorAll(".outfit-sample").forEach((canvas) =>
-      avatar(canvas, wearOutfit(draft, outfits[Number(canvas.dataset.outfit)])),
-    );
+    options
+      .querySelectorAll(".outfit-sample")
+      .forEach((canvas) =>
+        avatar(
+          canvas,
+          wearOutfit(draft, outfits[Number(canvas.dataset.outfit)]),
+        ),
+      );
     const foot = options.querySelector(".foot-sample");
     if (foot) paintFootSample(foot, draft.skin);
     options.querySelectorAll(".style-sample").forEach((canvas) =>

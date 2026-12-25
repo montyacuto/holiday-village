@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clothes } from "../site/js/wardrobe.js";
 import {
   KEY,
   newRecipient,
@@ -82,7 +83,7 @@ test("a returning recipient can edit four independent appearance settings", asyn
     const matches = await doll.evaluate(
       async (shown, { look, pose }) => {
         const { avatar } = await import(
-          new URL("js/art.js?v=tailoring", document.baseURI)
+          new URL("js/art.js?v=collection", document.baseURI)
         );
         const expected = document.createElement("canvas");
         expected.style.cssText = `position:fixed;left:-10000px;width:${shown.clientWidth}px`;
@@ -114,7 +115,7 @@ test("hair registers to one face, and clothing covers the same joints in every p
   await page.goto("./");
   const issues = await page.evaluate(async (start) => {
     const { avatar, frameWidth, frameInset } = await import(
-      new URL("js/art.js?v=tailoring", document.baseURI)
+      new URL("js/art.js?v=collection", document.baseURI)
     );
     const c = document.createElement("canvas");
     c.style.width = "160px";
@@ -259,6 +260,28 @@ test("outfits can be tried on, mixed with ballet pieces, and saved per recipient
   const parts = page.getByRole("group", { name: "Choices" });
   const choose = (name) => parts.getByRole("button", { name, exact: true });
   await wear();
+  await button("Outfits").click();
+  const clipped = await parts.getByRole("button").evaluateAll((cards) =>
+    cards
+      .filter((card) => {
+        card.scrollIntoView({ block: "center" });
+        const box = card.getBoundingClientRect();
+        const preview = card.querySelector("canvas").getBoundingClientRect();
+        const label = card.querySelector("span").getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return (
+          !card.contains(hit) ||
+          preview.top < box.top - 1 ||
+          preview.bottom > label.top + 1 ||
+          label.bottom > box.bottom + 1
+        );
+      })
+      .map((card) => card.textContent),
+  );
+  expect(clipped).toEqual([]);
   for (const [outfit, slot, piece] of [
     ["Skating dress", "Shoes", "Figure skates"],
     ["Winter princess", "Accessories", "Amethyst tiara"],
@@ -361,6 +384,21 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     mirror.y + mirror.height + 1,
   );
 
+  const top = clothes.top.findIndex((piece) => piece.art === "sugarplum-top");
+  const bottom = clothes.bottom.findIndex(
+    (piece) => piece.art === "cargo-shorts",
+  );
+  const feet = clothes.feet.findIndex(
+    (piece) => piece.art === "checker-creepers",
+  );
+  for (const [category, piece] of [
+    ["Top", clothes.top[top]],
+    ["Bottoms", clothes.bottom[bottom]],
+    ["Shoes", clothes.feet[feet]],
+  ]) {
+    await button(category).click();
+    await button(piece.name).click();
+  }
   await button("Accessories").click();
   await expect(button("Silver chain")).toHaveAttribute("aria-pressed", "true");
   for (const name of [
@@ -371,6 +409,10 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     "Friendship beads",
     "Amethyst brooch",
     "Starlight pendant",
+    "Patchwork denim vest",
+    "Zipper arm warmers",
+    "Striped leg warmers",
+    "Misfit earrings",
   ])
     await button(name).click();
   await button("Satin rose").click();
@@ -380,16 +422,28 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     "aria-pressed",
     "false",
   );
+  await button("DIY gig pouch").click();
+  await expect(button("Silver chain")).toHaveAttribute("aria-pressed", "false");
   const worn = [
-    "chain",
+    "gig-pouch",
     "tiara",
     "satin-rose",
     "wire-glasses",
     "stud-cuff",
     "friendship-beads",
     "star-pendant",
+    "patch-vest",
+    "zipper-warmers",
+    "striped-warmers",
+    "misfit-earrings",
   ];
-  const look = { ...normalizeLook(returning.look), accessories: worn };
+  const look = {
+    ...normalizeLook(returning.look),
+    top,
+    bottom,
+    feet,
+    accessories: worn,
+  };
   await button("Try moves").click();
   for (const [title, id] of [
     ["Ballet arm rise", "ballet"],
@@ -399,8 +453,8 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
     await page.getByRole("slider").fill("420");
     const matches = await page.locator(".rehearsal .doll").evaluate(
       async (shown, { look, id }) => {
-        const { prepareAvatar } = await import("./js/art.js?v=tailoring"),
-          { sampleMotion } = await import("./js/rig.js?v=tailoring");
+        const { prepareAvatar } = await import("./js/art.js?v=collection"),
+          { sampleMotion } = await import("./js/rig.js?v=collection");
         const other = document.createElement("canvas");
         other.style.cssText = `position:absolute;left:-2000px;width:${shown.clientWidth}px`;
         document.body.append(other);
@@ -427,7 +481,7 @@ test("layered accessories stay on the mixed outfit in both rehearsals and after 
   await button("Accessories").click();
   await expect(
     page.locator(".accessory-section [aria-pressed=true]"),
-  ).toHaveCount(7);
+  ).toHaveCount(worn.length);
   await button("Clear all").click();
   await expect(
     page.locator(".accessory-section [aria-pressed=true]"),

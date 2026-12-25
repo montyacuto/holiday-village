@@ -3,6 +3,28 @@ import { KEY, newRecipient } from "../site/js/rules.js";
 import { outfits } from "../site/js/wardrobe.js";
 const snap = (canvas) => canvas.evaluate((c) => c.toDataURL());
 
+const capturePixels = (canvas) =>
+  canvas.evaluateHandle((c) =>
+    c.getContext("2d").getImageData(0, 0, c.width, c.height),
+  );
+function changedFraction(canvas, reference) {
+  return canvas.evaluate((c, before) => {
+    if (c.width !== before.width || c.height !== before.height) return 1;
+    const after = c.getContext("2d").getImageData(0, 0, c.width, c.height);
+    let changed = 0;
+    for (let i = 0; i < after.data.length; i += 4) {
+      for (let channel = i; channel < i + 4; channel++) {
+        // WebKit can round edge pixels differently when repainting the same pose.
+        if (Math.abs(after.data[channel] - before.data[channel]) > 8) {
+          changed++;
+          break;
+        }
+      }
+    }
+    return changed / (c.width * c.height);
+  }, reference);
+}
+
 test("rehearsal links can be scrubbed and replayed without creating a recipient", async ({
   page,
 }) => {
@@ -18,14 +40,16 @@ test("rehearsal links can be scrubbed and replayed without creating a recipient"
       slider = page.getByRole("slider"),
       play = page.locator("#play-move");
     await expect(play).toBeEnabled();
-    const resting = await snap(doll);
+    const resting = await capturePixels(doll);
     await slider.fill("510");
-    const middle = await snap(doll);
-    expect(middle).not.toBe(resting);
+    expect(await changedFraction(doll, resting)).toBeGreaterThan(0.001);
+    const middle = await capturePixels(doll);
     await slider.fill("626");
-    expect(await snap(doll)).not.toBe(middle);
+    expect(await changedFraction(doll, middle)).toBeGreaterThan(0.001);
     await slider.fill("1000");
-    expect(await snap(doll)).toBe(resting);
+    expect(await changedFraction(doll, resting)).toBeLessThan(0.0001);
+    await middle.dispose();
+    await resting.dispose();
     await expect(play).toHaveText("Replay");
     await play.click();
     await expect(play).toHaveText("Pause");
@@ -119,10 +143,10 @@ test("each front collar covers the lower neck throughout its clip", async ({
   await page.goto("./");
   const issues = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=tailoring"),
+        await import("./js/art.js?v=collection"),
       { sampleMotion } = await import("./js/rig.js"),
       { outfits } = await import("./js/wardrobe.js"),
-      { defaultLook } = await import("./js/rules.js?v=tailoring");
+      { defaultLook } = await import("./js/rules.js?v=collection");
     const issues = [];
     for (const [name, id] of [
       ["ballet", 0],
@@ -181,10 +205,10 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=tailoring"),
-      { sampleMotion, skeleton } = await import("./js/rig.js?v=tailoring"),
-      { clothes } = await import("./js/wardrobe.js?v=tailoring"),
-      { defaultLook } = await import("./js/rules.js?v=tailoring");
+        await import("./js/art.js?v=collection"),
+      { sampleMotion, skeleton } = await import("./js/rig.js?v=collection"),
+      { clothes } = await import("./js/wardrobe.js?v=collection"),
+      { defaultLook } = await import("./js/rules.js?v=collection");
     const canvas = document.createElement("canvas");
     canvas.style.width = "200px";
     document.body.append(canvas);
@@ -211,8 +235,22 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
           const joints = r.arms.flatMap((arm) =>
             arm.bones.slice(0, 2).map((p) => turn(p, r.chest)),
           );
+          // Cover the strip between each moving shoulder and the clavicle.
+          // A pivot can remain opaque while the cloth on either side separates.
+          const bridges = r.arms.flatMap(({ bones: [[sx, sy]] }) => {
+            const clavicleX = sx < 80 ? 72 : 88;
+            return [0.15, 0.4, 0.65, 0.8].flatMap((f) =>
+              [0, 1.5].map((offset) =>
+                turn(
+                  [sx + (clavicleX - sx) * f, sy + (67 - sy) * f + offset],
+                  r.chest,
+                ),
+              ),
+            );
+          });
           const points = [
             ...joints,
+            ...bridges,
             ...r.legs.map((points) => points[1]),
             [78, 106],
             [82, 110],
@@ -249,16 +287,20 @@ test("every top and bottom covers its moving seams and every shoe fits inside th
   expect(faults).toEqual([]);
 });
 
-test("both wrist accessories follow the wrist bones through each movement", async ({
+test("both bracelets stay visible over arm warmers and follow the moving wrists", async ({
   page,
 }) => {
   await page.goto("./");
   const faults = await page.evaluate(async () => {
     const { prepareAvatar, frameWidth, frameInset } =
-        await import("./js/art.js?v=tailoring"),
-      { skeleton, sampleMotion } = await import("./js/rig.js?v=tailoring"),
-      { defaultLook } = await import("./js/rules.js?v=tailoring");
-    const pieces = [[], ["stud-cuff"], ["friendship-beads"]];
+        await import("./js/art.js?v=collection"),
+      { skeleton, sampleMotion } = await import("./js/rig.js?v=collection"),
+      { defaultLook } = await import("./js/rules.js?v=collection");
+    const pieces = [
+      ["zipper-warmers"],
+      ["zipper-warmers", "stud-cuff"],
+      ["zipper-warmers", "friendship-beads"],
+    ];
     const figures = await Promise.all(
       pieces.map(async (accessories) => {
         const c = document.createElement("canvas");

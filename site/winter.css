@@ -1393,10 +1393,23 @@ dialog::backdrop {
   padding-inline: 7px;
   border: 1px solid #ac9b7b;
 }
+/* Keep all outfit rows their natural height when the phone tray scrolls. */
+.options[data-field="outfits"] {
+  --preview-height: clamp(72px, 14dvh, 124px);
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+.options[data-field="outfits"] button {
+  display: grid;
+  grid-template: var(--preview-height) minmax(2.3em, auto) / minmax(0, 1fr);
+  justify-items: center;
+  overflow: hidden;
+}
 .options .outfit-sample {
   display: block;
   width: 100%;
-  height: clamp(72px, 14dvh, 124px);
+  height: var(--preview-height);
+  pointer-events: none;
   object-fit: contain;
 }
 .options .foot-sample {
